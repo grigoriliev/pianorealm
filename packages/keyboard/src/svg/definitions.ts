@@ -1,9 +1,10 @@
 import type { SceneDefinition } from '../scene/build-scene.js';
+import type { FrontProjection } from '../geometry/front-perspective.js';
 import { definitionId } from './identifiers.js';
 
 import type { SvgNode } from './node.js';
 
-export function describeDefinitions(definitions: readonly SceneDefinition[], prefix: string): SvgNode {
+export function describeDefinitions(definitions: readonly SceneDefinition[], prefix: string, projection?: FrontProjection): SvgNode {
   return {
     name: 'defs',
     attributes: {},
@@ -13,7 +14,9 @@ export function describeDefinitions(definitions: readonly SceneDefinition[], pre
         return {
           name: 'clipPath',
           attributes: { id, clipPathUnits: 'userSpaceOnUse' },
-          children: definition.bounds.map(bounds => ({ name: 'rect', attributes: { ...bounds } })),
+          children: definition.bounds.map(bounds => projection
+            ? { name: 'polygon', attributes: { points: projection.quad(bounds) } }
+            : { name: 'rect', attributes: { ...bounds } }),
         };
       }
       if (definition.kind === 'gradient') {

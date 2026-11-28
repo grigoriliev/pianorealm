@@ -9,17 +9,29 @@ export function validatePoint(x: number, y: number): void {
   }
 }
 
-/** Find the topmost key at a point in intrinsic SVG user units. */
-export function findNoteAtPoint(layout: KeyboardLayout, x: number, y: number): number | null {
+function contains(value: number, start: number, length: number, roundoff: number): boolean {
+  const end = start + length;
+  if (roundoff) {
+    const tolerance = Math.min(roundoff, length / 4);
+    if (Math.abs(value - start) <= tolerance) return true;
+    if (Math.abs(value - end) <= tolerance) return false;
+  }
+  return value >= start && value < end;
+}
+
+/** Find the topmost key at a logical point, accounting for inverse camera roundoff when needed. */
+export function findNoteAtPoint(layout: KeyboardLayout, x: number, y: number, projected = false): number | null {
   validatePoint(x, y);
   if (x < 0 || x >= layout.width || y < 0 || y >= layout.height) {
     return null;
   }
 
+  const pitchRoundoff = projected ? layout.width * Number.EPSILON * 8 : 0;
+  const depthRoundoff = projected ? layout.height * Number.EPSILON * 8 : 0;
   for (let index = layout.keys.length - 1; index >= 0; index--) {
     const { note, bounds } = layout.keys[index];
-    if (x >= bounds.x && x < bounds.x + bounds.width &&
-        y >= bounds.y && y < bounds.y + bounds.height) {
+    if (contains(x, bounds.x, bounds.width, pitchRoundoff) &&
+        contains(y, bounds.y, bounds.height, depthRoundoff)) {
       return note;
     }
   }

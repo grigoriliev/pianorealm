@@ -2,9 +2,12 @@ import { describeDefinitions } from './definitions.js';
 import type { KeyboardScene, KeyPresentation, SceneKey } from '../scene/build-scene.js';
 import { decorationLayers } from '../scene/key-decorations.js';
 import type { DecorationLayer } from '../scene/key-decorations.js';
+import { projectedFace } from '../geometry/front-perspective.js';
+import type { FrontProjection } from '../geometry/front-perspective.js';
 import {
-  accessibilityAttributes, accessibilityAttributeNames, backgroundAttributes, describeAccessibility, describeDecorationLayer, describeIndicator, describeKeyEdge, fillAttribute, keyAttributes, keyStyleAttributes,
-  rootAttributes, SVG_NS, viewportAttributes,
+  accessibilityAttributes, accessibilityAttributeNames, describeAccessibility, describeBackground, describeDecorationLayer,
+  describeIndicator, describeKeyBody, describeKeyEdge, describeKeyFrontFace, fillAttribute, frontFaceTransform,
+  keyStyleAttributes, rootAttributes, SVG_NS, viewportAttributes,
 } from './attributes.js';
 import type { Viewport } from './attributes.js';
 import type { SvgAttributes, SvgNode } from './node.js';
@@ -20,8 +23,11 @@ function applyAttributes(element: SVGElement, attributes: SvgAttributes): void {
 
 interface KeyNodes {
   readonly kind: SceneKey['kind'];
-  readonly body: SVGRectElement;
+  readonly body: SVGElement;
   edge: SVGElement | undefined;
+  frontFace: SVGElement | undefined;
+  pressedFaceTransform: string | undefined;
+  projectFace: ((depth: number) => string) | undefined;
   indicator: SVGElement;
   indicatorAttributes: SvgAttributes;
 }
@@ -34,8 +40,28 @@ function materialize(document: Document, node: SvgNode): SVGElement {
   return element;
 }
 
+function updateKeyLayer(current: SVGElement | undefined, descriptor: SvgNode | undefined, anchor: SVGElement) {
+  if (!descriptor) {
+    current?.remove();
+    return undefined;
+  }
+  if (current) {
+    applyAttributes(current, descriptor.attributes);
+    return current;
+  }
+  const element = materialize(anchor.ownerDocument, descriptor);
+  anchor.after(element);
+  return element;
+}
+
 function buildDefs(document: Document, scene: KeyboardScene, prefix: string): SVGElement | undefined {
-  if (scene.definitions.length) return materialize(document, describeDefinitions(scene.definitions, prefix));
+  if (scene.definitions.length) return materialize(document, describeDefinitions(scene.definitions, prefix, scene.projection));
+}
+
+function faceProjection(key: SceneKey, projection?: FrontProjection) {
+  return projection && key.frontFace
+    ? (depth: number) => projectedFace(projection, key.bounds, key.kind, depth)
+    : undefined;
 }
 
 interface DecorationNodes {
@@ -49,24 +75,26 @@ export function buildSvg(document: Document, scene: KeyboardScene, prefix: strin
 
   const defs = buildDefs(document, scene, prefix);
   if (defs) root.appendChild(defs);
-  const background = document.createElementNS(SVG_NS, 'rect');
-  applyAttributes(background, backgroundAttributes(scene));
+  const background = materialize(document, describeBackground(scene));
   root.appendChild(background);
 
   const keys = new Map<number, KeyNodes>();
+  const projection = scene.projection;
   for (const key of scene.keys) {
-    const body = document.createElementNS(SVG_NS, 'rect');
-    applyAttributes(body, keyAttributes(key, prefix));
+    const body = materialize(document, describeKeyBody(key, prefix, projection));
     root.appendChild(body);
-    const edgeDescriptor = describeKeyEdge(key, prefix);
-    const edge = edgeDescriptor && materialize(document, edgeDescriptor);
-    if (edge) root.appendChild(edge);
-    const descriptor = describeIndicator(key);
+    const edge = updateKeyLayer(undefined, describeKeyEdge(key, prefix, projection), body);
+    const frontFace = updateKeyLayer(undefined, describeKeyFrontFace(key, prefix, projection), edge ?? body);
+    const descriptor = describeIndicator(key, prefix, projection);
     const indicator = materialize(document, descriptor);
-    keys.set(key.note, { kind: key.kind, body, edge, indicator, indicatorAttributes: descriptor.attributes });
+    keys.set(key.note, {
+      kind: key.kind, body, edge, frontFace, pressedFaceTransform: key.frontFace?.pressedTransform,
+      projectFace: faceProjection(key, projection),
+      indicator, indicatorAttributes: descriptor.attributes,
+    });
   }
   for (const { indicator } of keys.values()) root.appendChild(indicator);
-  const drawing = { root, keys, background, defs, definitions: scene.definitions, layers: new Map<DecorationLayer, DecorationNodes>() };
+  const drawing = { root, keys, background, defs, projection, definitions: scene.definitions, layers: new Map<DecorationLayer, DecorationNodes>() };
   updateAccessibility(root, scene, prefix);
   updateDecorations(drawing, scene, prefix);
   return drawing;
@@ -140,9 +168,10 @@ function updateDecorations(drawing: ReturnType<typeof buildSvg>, scene: Keyboard
 export function updateSvg(
   drawing: ReturnType<typeof buildSvg>, scene: KeyboardScene, prefix: string, geometryChanged = false,
 ): void {
+  const projection = scene.projection;
   if (scene.definitions !== drawing.definitions) {
-    const current = describeDefinitions(drawing.definitions, prefix);
-    const next = describeDefinitions(scene.definitions, prefix);
+    const current = describeDefinitions(drawing.definitions, prefix, drawing.projection);
+    const next = describeDefinitions(scene.definitions, prefix, projection);
     if (!sameNode(current, next)) {
       const defs = buildDefs(drawing.root.ownerDocument, scene, prefix);
       if (drawing.defs && defs) drawing.defs.replaceWith(defs);
@@ -152,28 +181,24 @@ export function updateSvg(
     }
     drawing.definitions = scene.definitions;
   }
+  drawing.projection = projection;
 
   if (geometryChanged) {
     setAttribute(drawing.root, 'viewBox', rootAttributes(scene).viewBox);
-    applyAttributes(drawing.background, backgroundAttributes(scene));
+    applyAttributes(drawing.background, describeBackground(scene).attributes);
   } else {
     setAttribute(drawing.background, 'fill', scene.background);
   }
   updateAccessibility(drawing.root, scene, prefix);
   for (const key of scene.keys) {
     const nodes = drawing.keys.get(key.note)!;
-    applyAttributes(nodes.body, geometryChanged ? keyAttributes(key, prefix) : keyStyleAttributes(key, prefix));
-    const edge = describeKeyEdge(key, prefix);
-    if (edge && nodes.edge) {
-      applyAttributes(nodes.edge, edge.attributes);
-    } else if (edge) {
-      nodes.edge = materialize(drawing.root.ownerDocument, edge);
-      nodes.body.after(nodes.edge);
-    } else if (nodes.edge) {
-      nodes.edge.remove();
-      nodes.edge = undefined;
-    }
-    const indicator = describeIndicator(key);
+    applyAttributes(nodes.body, geometryChanged || projection
+      ? describeKeyBody(key, prefix, projection).attributes : keyStyleAttributes(key, prefix));
+    nodes.edge = updateKeyLayer(nodes.edge, describeKeyEdge(key, prefix, projection), nodes.body);
+    nodes.frontFace = updateKeyLayer(nodes.frontFace, describeKeyFrontFace(key, prefix, projection), nodes.edge ?? nodes.body);
+    nodes.pressedFaceTransform = key.frontFace?.pressedTransform;
+    nodes.projectFace = faceProjection(key, projection);
+    const indicator = describeIndicator(key, prefix, projection);
     if (nodes.indicator.localName !== indicator.name) {
       const replacement = materialize(drawing.root.ownerDocument, indicator);
       nodes.indicator.replaceWith(replacement);
@@ -192,6 +217,12 @@ export function updateSvg(
 export function updateKeyPresentation(nodes: KeyNodes, presentation: KeyPresentation, prefix: string): void {
   setAttribute(nodes.body, 'fill', fillAttribute(presentation, prefix));
   if (nodes.edge) setAttribute(nodes.edge, 'display', presentation.edgeDisplay);
+  if (nodes.frontFace) {
+    if (!nodes.projectFace && nodes.pressedFaceTransform) {
+      setAttribute(nodes.frontFace, 'transform', frontFaceTransform(presentation.pressed, nodes.pressedFaceTransform));
+    }
+    setAttribute(nodes.frontFace, 'display', presentation.edgeDisplay);
+  }
   setAttribute(nodes.indicator, 'display', presentation.indicatorDisplay);
 }
 

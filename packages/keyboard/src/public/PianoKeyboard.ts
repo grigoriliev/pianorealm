@@ -1,6 +1,6 @@
 import type { KeyOverlays } from '../config/decorations.js';
 import { CONFIG_FIELDS, normalizeConfig, validateOrientation } from '../config/normalize.js';
-import type { ConfigOptions, Orientation } from '../config/normalize.js';
+import type { ConfigOptions, KeyboardView, Orientation } from '../config/normalize.js';
 import { findNoteAtPoint, validatePoint } from '../geometry/hit-testing.js';
 import { calculateLayout } from '../geometry/layout.js';
 import { validateRecord } from '../internal/validate-record.js';
@@ -81,7 +81,7 @@ export class PianoKeyboard {
     const pressed = normalizePressedKeys(pressedKeys, config.notation);
     const layout = layoutFor(config);
     const scene = buildScene(config, layout, config.appearance, pressed);
-    return serializeScene(scene, fixedViewport(layout, config.sizing), idPrefix);
+    return serializeScene(scene, fixedViewport(scene, config.sizing), idPrefix);
   }
 
   constructor(options: KeyboardOptions) {
@@ -132,7 +132,7 @@ export class PianoKeyboard {
     const mount = this.#requireMount();
     validatePoint(clientX, clientY);
     const point = mount.toLayoutPoint(clientX, clientY);
-    return point ? findNoteAtPoint(this.#layout, point.x, point.y) : null;
+    return point ? findNoteAtPoint(this.#layout, point.x, point.y, this.#config.view === 'front-perspective') : null;
   }
 
   /** Atomically replace the visually pressed notes, including those outside the displayed range. */
@@ -187,6 +187,10 @@ export class PianoKeyboard {
     this.#requireMutableMount();
     if (typeof skin !== 'string') throw new TypeError('Skin must be a name');
     this.#replace({ skin });
+  }
+
+  setView(view: KeyboardView): void {
+    this.#replace({ view });
   }
 
   /** Register a validated skin for this instance. Registration does not select it. */
@@ -267,13 +271,14 @@ export class PianoKeyboard {
       || sizing.blackKeyHeight !== oldSizing.blackKeyHeight;
     const changesViewport = sizing.mode !== oldSizing.mode || sizing.width !== oldSizing.width
       || sizing.height !== oldSizing.height;
+    const changesDrawing = changesLayout || config.view !== previous.view;
     const changesPresentation = notation !== previous.notation || appearance !== previous.appearance
       || config.accessibility !== previous.accessibility || config.pressedMode !== previous.pressedMode || config.indicator !== previous.indicator
       || config.labels !== previous.labels || config.highlights !== previous.highlights || config.overlays !== previous.overlays;
     const layout = changesLayout ? layoutFor(config) : this.#layout;
-    const scene = changesLayout || changesPresentation ? buildScene(config, layout, appearance, this.#pressed) : undefined;
-    if (changesLayout || changesViewport) mount.updateSizing(sizing, changesLayout ? scene : undefined);
-    if (!changesLayout && scene) mount.restyle(scene);
+    const scene = changesDrawing || changesPresentation ? buildScene(config, layout, appearance, this.#pressed) : undefined;
+    if (changesDrawing || changesViewport) mount.updateSizing(sizing, changesDrawing ? scene : undefined);
+    if (!changesDrawing && scene) mount.restyle(scene);
     if (config.animation !== previous.animation) {
       mount.setAnimation(config.animation);
     }

@@ -13,6 +13,7 @@ import { normalizeAnimation, resolveAnimation } from './animation.js';
 import type { AnimationOptions, ResolvedAnimation } from './animation.js';
 
 export type Orientation = 'horizontal' | 'vertical';
+export type KeyboardView = 'top-down' | 'front-perspective';
 type SizingMode = 'container' | 'fixed';
 
 interface SizingOptions {
@@ -41,6 +42,7 @@ interface ResolvedSizing extends KeyDimensions {
 export interface ConfigOptions {
   readonly range?: NoteRange | undefined;
   readonly orientation?: Orientation | undefined;
+  readonly view?: KeyboardView | undefined;
   readonly notation?: NotationOptions | undefined;
   readonly sizing?: SizingOptions | undefined;
   readonly skin?: string | undefined;
@@ -57,6 +59,7 @@ export interface ConfigOptions {
 interface ConfigSnapshot extends DecorationConfig {
   readonly range: MidiRange;
   readonly orientation: Orientation;
+  readonly view: KeyboardView;
   readonly notation: ReturnType<typeof validateNotation>;
   readonly sizing: ResolvedSizing;
   readonly skin: string;
@@ -76,7 +79,7 @@ const DEFAULT_SIZING = Object.freeze({
   blackKeyHeight: 60,
 } satisfies ResolvedSizing);
 
-export const CONFIG_FIELDS = ['range', 'orientation', 'notation', 'sizing', 'skin', 'appearance', 'accessibility', 'animation', 'labels', 'highlights', 'pressedMode', 'indicator', 'overlays'] as const;
+export const CONFIG_FIELDS = ['range', 'orientation', 'view', 'notation', 'sizing', 'skin', 'appearance', 'accessibility', 'animation', 'labels', 'highlights', 'pressedMode', 'indicator', 'overlays'] as const;
 
 const SIZING_FIELDS = [...Object.keys(DEFAULT_SIZING), 'width', 'height'];
 
@@ -130,6 +133,7 @@ const DEFAULT_CONFIG: ConfigSnapshot = Object.freeze({
   ...defaultDecorations,
   range: DEFAULT_RANGE,
   orientation: 'horizontal',
+  view: 'top-down',
   notation: defaultNotation,
   sizing: DEFAULT_SIZING,
   skin: 'minimal',
@@ -187,6 +191,15 @@ export function normalizeConfig(
   if (typeof skin !== 'string') throw new TypeError('Skin must be a name');
   const tokens = findSkin(skin, customSkins);
   if (!tokens) throw new TypeError(`Unknown keyboard skin: "${skin}"`);
+  const view = Object.hasOwn(patch, 'view')
+    ? (patch.view === undefined ? DEFAULT_CONFIG.view : patch.view)
+    : previous.view;
+  if (view !== 'top-down' && view !== 'front-perspective') {
+    throw new TypeError('View must be "top-down" or "front-perspective"');
+  }
+  if (view === 'front-perspective' && (orientation !== 'horizontal' || skin !== 'realistic')) {
+    throw new RangeError('Front perspective requires horizontal orientation and the Realistic skin');
+  }
   let overrides = previous.overrides;
   if (Object.hasOwn(patch, 'appearance')) {
     overrides = patch.appearance === undefined ? EMPTY_OVERRIDES : normalizeAppearance(patch.appearance, overrides);
@@ -216,7 +229,7 @@ export function normalizeConfig(
   const overlays = Object.hasOwn(patch, 'overlays')
     ? noteMap(patch.overlays, notation, 'Overlays', normalizeOverlays) : previous.overlays;
   return Object.freeze({
-    orientation, notation, range, sizing, skin, overrides, appearance, accessibility, animationOverrides, animation,
+    orientation, view, notation, range, sizing, skin, overrides, appearance, accessibility, animationOverrides, animation,
     pressedMode, labels, indicator, highlights, overlays,
   });
 }

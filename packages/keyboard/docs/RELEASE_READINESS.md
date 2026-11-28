@@ -10,7 +10,7 @@ Phase 9 covers Anki Desktop Linux by maintainer decision on 2026-11-22. Phase 10
 | 2. Orientations and valid ranges | Pass | Exhaustive geometry tests, compact black-endpoint fixtures in both orientations, and a responsive 88-key Firefox fixture. | Repeat visual checks on each browser and device claimed in support notes. |
 | 3. Programmatic state and invariant preservation | Pass | DOM tests verify atomic validation, retained MIDI identity, stable nodes for style and state changes, retained off-range state, and state across sizing and layout changes. | — |
 | 4. Display-only API | Pass | Source, public exports, and artifact audit. Visual methods update SVG and geometry queries return MIDI identities. The playground owns its controls. | — |
-| 5. Built-in and custom appearance | Pass | Six built-ins. Both orientations and all three pressed modes checked per skin, with custom token precedence, validation, and state preservation. | Check overrides against the consumer's own background and palette. |
+| 5. Built-in and custom appearance | Pass | Seven built-ins. Both orientations and all three pressed modes checked per skin, with custom token precedence, validation, and state preservation. | Check overrides against the consumer's own background and palette. |
 | 6. Overlays, labels, reduced motion, and accessibility | Pass | Literal descriptions, decorative mode, ARIA reference checks, Firefox computed roles and names, default-palette contrast checks, and reduced motion in real Firefox. | Screen readers, OS forced colors, and other engines remain untested. |
 | 7. Shared rendering and self-contained SVG | Pass | Mounted/static parity for every built-in with annotations. Built ESM static rendering runs in Node without DOM globals. Firefox rasterizes static SVG offline. | — |
 | 8. ESM, declarations, and offline classic scripts | Pass | The actual tarball compiles the README's TypeScript example and a DOM-free consumer. Both classic variants pass global installation, collision, duplicate-load, and offline Firefox checks. | Rerun after setting an approved version. |
@@ -35,12 +35,13 @@ Phase 9 covers Anki Desktop Linux by maintainer decision on 2026-11-22. Phase 10
 
 ## Label palette measurements
 
-The numbers are sRGB relative luminance contrast ratios for the built-in paints. The white-key column compares the dark label foreground to the unpressed face. The black-key column compares the white foreground to the unpressed face. The pressed column compares white to the active fill. White is the black-key foreground, the white-key label's outline, and the default marker in combined mode. For Classic, the table uses the least favorable gradient stop.
+The numbers are sRGB relative luminance contrast ratios for the built-in paints. The white-key column compares the dark label foreground to the unpressed face. The black-key column compares the white foreground to the unpressed face. The pressed column compares white to the active fill. White is the black-key foreground, the white-key label's outline, and the default marker in combined mode. For gradient fills, the table uses the least favorable base gradient stop.
 
 | Skin | White key | Black key | Pressed fill |
 | --- | ---: | ---: | ---: |
 | Minimal | 17.50 | 15.52 | 4.57 |
 | Classic | 11.22 | 10.12 | 6.60 |
+| Realistic | 10.74 | 12.55 | 5.83 |
 | Modern | 17.11 | 13.28 | 5.84 |
 | Neon | 10.05 | 14.18 | 7.39 |
 | Dark | 9.93 | 13.26 | 7.73 |

@@ -62,7 +62,7 @@ const classic = normalizeAppearance({
   black: { stops: [{ offset: 0, color: '#1a1514' }, { offset: 1, color: '#48403c' }] },
   boundary: '#6b5846',
   cornerRadius: 2,
-  pressed: '#C5906B',
+  pressed: '#85502b',
   blackKeyShadow: 0.28,
 });
 
@@ -89,7 +89,7 @@ const realistic = Object.freeze({
     boundary: '#423d38',
     strokeWidth: 0.65,
     cornerRadius: 0.75,
-    pressed: '#5582ad',
+    pressed: '#406890',
     blackKeyShadow: 0.5,
   }),
   // Translucent pitch-axis reflections rotate with the keys and can shade a solid pressed fill.

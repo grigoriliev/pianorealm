@@ -14,6 +14,7 @@ describe('configuration normalization', () => {
       overlays: new Map(),
       range: { from: 21, to: 108 },
       orientation: 'horizontal',
+      view: 'top-down',
       skin: 'minimal',
       overrides: {},
       appearance: minimalAppearance,

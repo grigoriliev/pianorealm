@@ -84,7 +84,16 @@ def stage_media(media, environment):
     if not example:
         raise ValueError("The guide's static SVG Node example is missing")
     # Resolve the package from its built directory, then write the sample into the test profile.
-    script = f"process.chdir({json.dumps(str(media))});\n" + example[1]
+    script = f"process.chdir({json.dumps(str(media))});\n" + example[1] + """
+writeFileSync('_front-perspective.svg', PianoKeyboard.renderToSVG({
+  skin: 'realistic',
+  view: 'front-perspective',
+  range: { from: 'C4', to: 'B4' },
+  sizing: { width: 280, height: 116 },
+  pressedKeys: ['E4', 'F#4'],
+  idPrefix: 'anki-front-perspective',
+}));
+"""
     status = wait_for_process(
         ["node", "--input-type=module", "-e", script],
         timeout=30, cwd=PACKAGE, env=environment,

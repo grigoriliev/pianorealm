@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PianoKeyboard } from '../../src/index.js';
 import type { KeyboardEventMap, KeyboardExtension, KeyboardOptions, KeyboardOptionsPatch, NoteInput } from '../../src/index.js';
 import { calculateLayout } from '../../src/geometry/layout.js';
+import { createFrontProjection } from '../../src/geometry/front-perspective.js';
 import { normalizeConfig } from '../../src/config/normalize.js';
 import { buildScene } from '../../src/scene/build-scene.js';
 import { minimalAppearance } from '../../src/skins/appearance.js';
@@ -569,15 +570,18 @@ describe('mounted appearance', () => {
     expect(root.querySelector('[data-layer="labels"] text')).toBe(label);
     expect(root.querySelector('[data-layer="overlays"] text')).toBe(overlay);
     const edge = black.nextElementSibling!;
+    const face = edge.nextElementSibling!;
     expect(edge.hasAttribute('data-key-edge')).toBe(true);
     expect(edge.getAttribute('display')).toBe('none');
+    expect(face.hasAttribute('data-key-front-face')).toBe(true);
+    expect(face.getAttribute('display')).toBe('none');
     const indicator = root.querySelector('[data-pressed-indicator][display="inline"]');
     const observer = new dom.window.MutationObserver(() => {});
     observer.observe(root, { attributes: true, childList: true, subtree: true });
     piano.releaseKey(61);
     expect(edge.getAttribute('display')).toBe('inline');
     expect(observer.takeRecords().map(record => [record.target, record.attributeName]))
-      .toEqual([[black, 'fill'], [edge, 'display'], [indicator, 'display']]);
+      .toEqual([[black, 'fill'], [edge, 'display'], [face, 'transform'], [face, 'display'], [indicator, 'display']]);
     piano.pressKey(61);
     expect(edge.getAttribute('display')).toBe('none');
     expect(black.getAttribute('fill')).toBe('#097');
@@ -589,8 +593,10 @@ describe('mounted appearance', () => {
 
     piano.setOptions({ appearance: { black: 'transparent' } });
     expect(root.querySelector('linearGradient[id$="-black-edge"]')).toBeNull();
+    expect(root.querySelector('linearGradient[id$="-black-front-face"]')).toBeNull();
     expect(root.querySelector('[data-note="63"]')?.getAttribute('fill')).toBe('transparent');
     expect(root.querySelectorAll('[data-key-edge]')).toHaveLength(1);
+    expect(root.querySelectorAll('[data-key-front-face]')).toHaveLength(1);
     piano.setOptions({ appearance: { black: undefined } });
     expect(root.outerHTML).toBe(realistic);
 
@@ -599,13 +605,55 @@ describe('mounted appearance', () => {
     expect(piano.getPressedKeys()).toEqual([0, 61, 127]);
   });
 
+  it.each(['horizontal', 'vertical'] as const)(
+    'keeps the %s Realistic front faces in static parity through press and release',
+    orientation => {
+      const options = {
+        skin: 'realistic', orientation, range: { from: 60, to: 61 }, sizing: { mode: 'fixed' },
+        pressedMode: 'indicator',
+      } as const;
+      const piano = mount(options);
+      const root = svg();
+      const [white, black] = root.querySelectorAll('[data-key-front-face]');
+      const depth = orientation === 'horizontal' ? 'height' : 'width';
+      expect(Number(white.getAttribute(depth))).toBeCloseTo(8);
+      expect(Number(black.getAttribute(depth))).toBeCloseTo(7.2);
+      const rest = white.getAttribute('transform');
+      const paint = root.querySelector('[data-note="60"]')!.getAttribute('fill');
+      expect(black.getAttribute('transform')).toBe(rest);
+      expect(white.getAttribute('pointer-events')).toBe('none');
+      expect(white.getAttribute('aria-hidden')).toBe('true');
+
+      piano.pressKey(60);
+      const pressed = white.getAttribute('transform');
+      expect(pressed).toMatch(orientation === 'horizontal' ? /^matrix\(1 0 0 0\.3 0 / : /^matrix\(0\.3 0 0 1 /);
+      expect(black.getAttribute('transform')).toBe(rest);
+      expect(root.querySelector('[data-note="60"]')!.getAttribute('fill')).toBe(paint);
+      const idPrefix = root.getAttribute('data-pianorealm-motion')!;
+      const markup = PianoKeyboard.renderToSVG({ ...options, pressedKeys: [60], idPrefix });
+      const exported = new dom.window.DOMParser().parseFromString(markup, 'image/svg+xml');
+      const attributes = (element: Element) => Array.from(element.attributes, ({ name, value }) => [name, value]);
+      expect(attributes(exported.querySelector('[data-key-front-face]')!)).toEqual(attributes(white));
+
+      piano.pressKey(61);
+      expect(black.getAttribute('transform')).not.toBe(rest);
+      piano.releaseKey(60);
+      expect(white.getAttribute('transform')).toBe(rest);
+      expect(piano.getPressedKeys()).toEqual([61]);
+      const style = container.querySelector('style')!;
+      expect(style.textContent).toContain('transition: transform 120ms ease-out');
+      piano.setOptions({ animation: { enabled: false } });
+      expect(style.textContent).toBe('');
+    },
+  );
+
   it('reserves Realistic definitions before skin changes and keeps instance references local', () => {
     const options = { range: { from: 61, to: 63 }, sizing: { mode: 'fixed' } } as const;
     const otherHost = dom.window.document.getElementById('other')!;
     const first = mount(options);
     const prefix = svg().getAttribute('data-pianorealm-motion')!;
     const occupied = dom.window.document.createElement('span');
-    occupied.id = prefix.replace(/-1$/, '-2') + '-white-edge';
+    occupied.id = prefix.replace(/-1$/, '-2') + '-white-front-face';
     container.append(occupied);
     const second = mount(options, otherHost);
     first.setSkin('realistic');
@@ -1331,6 +1379,73 @@ describe('visualization events', () => {
   });
 });
 
+describe('public Front perspective view', () => {
+  it('switches views atomically and renders the same projected decorated SVG live and static', () => {
+    const options = {
+      skin: 'realistic', range: { from: 60, to: 71 }, sizing: { mode: 'fixed' },
+      labels: { mode: 'note' }, highlights: { 64: '#550000' },
+      overlays: { 66: [{ type: 'badge', text: 'F♯' }] },
+    } as const;
+    const piano = mount(options);
+    piano.setPressedKeys([64, 66, 108]);
+    const top = svg();
+    piano.setView('front-perspective');
+    const front = svg();
+    expect(front).not.toBe(top);
+    expect(front.getAttribute('viewBox')).toBe('0 0 140 58');
+    expect(front.getAttribute('height')).toBe('58');
+    expect(front.querySelector('clipPath polygon')).not.toBeNull();
+    expect(front.querySelector('[data-layer="labels"] text')?.getAttribute('transform')).toMatch(/^translate/);
+    expect(front.querySelector('[data-layer="overlays"] g g')?.getAttribute('transform')).toMatch(/^translate/);
+    expect(front.querySelector('[data-layer="highlights"] polygon')).not.toBeNull();
+    const prefix = front.getAttribute('data-pianorealm-motion')!;
+    const xml = PianoKeyboard.renderToSVG({ ...options, view: 'front-perspective', pressedKeys: [64, 66, 108], idPrefix: prefix });
+    const parse = (markup: string) => new dom.window.DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+    const live = front.outerHTML.replace(/ data-pianorealm-motion="[^"]*"/, '');
+    expect(parse(live.replace('<svg ', `<svg xmlns="${SVG_NS}" `)).isEqualNode(parse(xml))).toBe(true);
+    expect(() => piano.setOrientation('vertical')).toThrow(/horizontal/);
+    expect(() => piano.setSkin('classic')).toThrow(/Realistic/);
+    expect(svg()).toBe(front);
+    expect(piano.getPressedKeys()).toEqual([64, 66, 108]);
+    piano.setOptions({ view: undefined, orientation: 'vertical', skin: 'classic' });
+    expect(svg().querySelector('rect[data-note]')).not.toBeNull();
+    expect(piano.getPressedKeys()).toEqual([64, 66, 108]);
+    expect(() => PianoKeyboard.renderToSVG({ view: 'front-perspective' })).toThrow(/Realistic/);
+  });
+
+  it('retargets a projected face from its displayed depth and settles when motion is disabled', () => {
+    const preference = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    let now = 0;
+    let frame: FrameRequestCallback | undefined;
+    Object.defineProperties(dom.window, {
+      matchMedia: { value: () => preference },
+      requestAnimationFrame: { value: (callback: FrameRequestCallback) => { frame = callback; return 1; } },
+      cancelAnimationFrame: { value: () => { frame = undefined; } },
+    });
+    vi.spyOn(dom.window.performance, 'now').mockImplementation(() => now);
+    const piano = mount({
+      skin: 'realistic', view: 'front-perspective', sizing: { mode: 'fixed' },
+      range: { from: 64, to: 66 }, animation: { duration: 100, easing: 'linear' },
+    });
+    const face = svg().querySelector('[data-note="64"]')!.nextElementSibling!.nextElementSibling!;
+    const rest = face.getAttribute('points');
+    piano.pressKey(64);
+    frame!(now = 50);
+    const midway = face.getAttribute('points');
+    expect(midway).not.toBe(rest);
+    piano.releaseKey(64);
+    expect(face.getAttribute('points')).toBe(midway);
+    frame!(now = 150);
+    expect(face.getAttribute('points')).toBe(rest);
+    piano.pressKey(64);
+    piano.setOptions({ animation: { enabled: false } });
+    expect(frame).toBeUndefined();
+    expect(face.getAttribute('points')).not.toBe(midway);
+    piano.destroy();
+    expect(preference.removeEventListener).toHaveBeenCalledOnce();
+  });
+});
+
 describe('public hit testing', () => {
   function screenTransform({ a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 } = {}): void {
     Object.defineProperties(svg(), {
@@ -1349,6 +1464,30 @@ describe('public hit testing', () => {
       },
     });
   }
+
+  it('undoes the screen and camera transforms and keeps projected hits stable during presses', () => {
+    const piano = mount({
+      view: 'front-perspective', skin: 'realistic', range: { from: 60, to: 71 }, sizing: { mode: 'fixed' },
+    });
+    const camera = createFrontProjection(140, 100);
+    screenTransform({ a: 2, d: 2, e: 80, f: 20 });
+    const hit = (x: number, y: number) => {
+      const point = camera.point(x, y);
+      return piano.getNoteAtPoint(point.x * 2 + 80, point.y * 2 + 20);
+    };
+    expect(hit(20, 30)).toBe(61);
+    expect(hit(20, 80)).toBe(62);
+    expect(hit(19, 80)).toBe(60);
+    expect(hit(26, 30)).toBe(62);
+    expect(hit(20, 60)).toBe(62);
+    expect(hit(20, 59.999)).toBe(61);
+    expect(piano.getNoteAtPoint(80, 20)).toBeNull();
+    expect(hit(70, 100)).toBeNull();
+    piano.pressKey(61);
+    expect(hit(20, 30)).toBe(61);
+    screenTransform({ a: 0 });
+    expect(piano.getNoteAtPoint(120, 40)).toBeNull();
+  });
 
   it('maps scaled and offset viewport points to black endpoints, white keys and half-open bounds', () => {
     const piano = mount({ range: { from: 61, to: 63 }, sizing: { mode: 'fixed', width: 200, height: 200 } });
@@ -1584,7 +1723,7 @@ describe('release appearance and accessibility', () => {
       };
       for (const color of colors(55)) expect(contrastRatio('#151515', color)).toBeGreaterThanOrEqual(4.5);
       for (const color of colors(56)) expect(contrastRatio('#ffffff', color)).toBeGreaterThanOrEqual(4.5);
-      for (const color of colors(60)) expect(contrastRatio('#ffffff', color)).toBeGreaterThanOrEqual(4.5);
+      for (const color of [54, 60].flatMap(colors)) expect(contrastRatio('#ffffff', color)).toBeGreaterThanOrEqual(4.5);
       for (const orientation of ['horizontal', 'vertical'] as const) {
         piano.setOrientation(orientation);
         for (const pressedMode of ['both', 'indicator', 'color'] as const) {

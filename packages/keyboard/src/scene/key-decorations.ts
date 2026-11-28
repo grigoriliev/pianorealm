@@ -54,7 +54,7 @@ export function visibleFace(key: Key, neighbors: ReadonlyMap<number, Key>, horiz
   ].filter(rect => rect.width > 0 && rect.height > 0);
 }
 
-export function buildIndicator(key: Key, config: Config, horizontal: boolean) {
+export function buildIndicator(key: Key, config: Config, horizontal: boolean, defaultDepth = 0.75) {
   const { pitchWidth, depthLength, point } = keyAxes(key.bounds, horizontal);
   const strip = key.kind === 'white' ? pitchWidth - config.sizing.blackKeyWidth : pitchWidth;
   const indicator: IndicatorOptions = config.indicator;
@@ -68,7 +68,7 @@ export function buildIndicator(key: Key, config: Config, horizontal: boolean) {
   const r = extent - strokeWidth / 2;
   const offset = pitchWidth / 2 - strip / 2;
   const pitch = offset + Math.min(strip - extent, Math.max(extent, strip * (indicator.pitch ?? 0.5)));
-  const depth = Math.min(depthLength - extent, Math.max(extent, depthLength * (indicator.depth ?? 0.75)));
+  const depth = Math.min(depthLength - extent, Math.max(extent, depthLength * (indicator.depth ?? defaultDepth)));
   const { x, y } = point(pitch, depth);
   return Object.freeze({
     cx: x, cy: y, r, fill, shape: indicator.shape ?? 'circle', opacity: indicator.opacity ?? 1,

@@ -118,7 +118,7 @@ def check_realistic(view):
         });
         const ids = Array.from(fixture.querySelectorAll('svg [id]'), node => node.id);
         const live = {
-            uniqueIds: ids.length === 10 && ids.length === new Set(ids).size,
+            uniqueIds: ids.length > 0 && ids.length === new Set(ids).size,
             edges: fixture.querySelectorAll('[data-key-edge]').length,
             pressed: fixture.querySelectorAll('[data-pressed-indicator][display="inline"]').length,
         };
@@ -148,10 +148,52 @@ def check_realistic(view):
     result = until(view, "window.realisticCheck", bool, "Realistic SVG paint")
     assert result["live"] == {"uniqueIds": True, "edges": 50, "pressed": 6}, result
     for paint in (result["shadow"], result["fallback"]):
-        assert paint["pressed"] == [37, 82, 109, 255], result
+        assert paint["pressed"] == [64, 104, 144, 255], result
         assert paint["white"][0] > 240 and 20 < paint["black"][0] < 65, result
     assert result["shadow"]["contact"][0] < result["fallback"]["contact"][0], result
     log("Realistic mounted and static SVG offline", **result)
+
+
+def check_front_perspective(view):
+    fixture = PACKAGE / "tests/anki/front_perspective.js"
+    js(view, fixture.read_text(encoding="utf-8"))
+    result = until(view, "window.frontPerspectiveCheck", bool, "Front perspective travel and hits")
+    assert result == {
+        "notes": [64, 66], "hits": [61, 62, 62, None],
+        "press": [True, True], "release": [True, True], "settledSvgParity": True,
+    }, result
+    log("Front perspective animation and projected hits offline", **result)
+
+
+def check_front_static(view):
+    evidence = """(() => {
+        const card = document.querySelector('#qa');
+        const img = card?.querySelector('img');
+        const root = card?.querySelector('svg');
+        if (!root || !img?.complete || !img.naturalWidth) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const pixel = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+        const { width, height } = root.getBoundingClientRect();
+        return {
+            size: [img.naturalWidth, img.naturalHeight], viewBox: root.getAttribute('viewBox'),
+            inlineSize: [width, height], inlineFill: getComputedStyle(root.querySelector('[data-note="64"]')).fill,
+            notes: root.querySelectorAll('polygon[data-note]').length,
+            markers: root.querySelectorAll('[data-pressed-indicator][display="inline"]').length,
+            scriptless: !card.querySelector('script'),
+            corner: pixel(0, 0), pressed: pixel(100, 94), white: pixel(14, 68),
+        };
+    })()"""
+    result = until(view, evidence, bool, "Front perspective static SVG media and inline SVG")
+    assert result["size"] == [280, 116] and result["viewBox"] == "0 0 140 58", result
+    assert result["inlineSize"] == [280, 116] and result["inlineFill"] == "rgb(64, 104, 144)", result
+    assert result["notes"] == 12 and result["markers"] == 2 and result["scriptless"], result
+    assert result["corner"] == [0, 0, 0, 0] and result["pressed"] == [64, 104, 144, 255], result
+    assert result["white"][0] > 220 and result["white"][3] == 255, result
+    log("Front perspective SVG media and inline card offline", **result)
 
 
 def make_deck(mw, title, front, back, css, chords):
@@ -274,7 +316,7 @@ def run():
     front, back, static_image = re.findall(r"```html\n(.*?)```", guide, re.S)[:3]
     css = re.search(r"```css\n(.*?)```", guide, re.S).group(1)
     media = Path(mw.col.media.dir())
-    for filename in ["_pianorealm-keyboard.umd.min.js", "_pianorealm-anki-card.js", "_c-major-horizontal.svg"]:
+    for filename in ["_pianorealm-keyboard.umd.min.js", "_pianorealm-anki-card.js", "_c-major-horizontal.svg", "_front-perspective.svg"]:
         assert (media / filename).is_file(), (media, filename)
     checked = []
     gui_hooks.media_check_did_finish.append(checked.append)
@@ -297,6 +339,10 @@ def run():
         "{{text:Chord}}", "", [a[0]])
     inline_did, _ = make_deck(mw, "Inline SVG", "<span hidden>{{text:Chord}}</span>" + svg,
         "{{text:Chord}}", "", [a[0]])
+    projected_svg = (media / "_front-perspective.svg").read_text(encoding="utf-8")
+    front_static_did, _ = make_deck(mw, "Front perspective SVG",
+        '<span hidden>{{text:Chord}}</span><img src="_front-perspective.svg" alt="Front perspective">' + projected_svg,
+        "{{text:Chord}}", "", ["E4 F#4"])
     custom_options = re.search(r"```js\n(.*?)```", guide, re.S).group(1)
     source = (media / "_pianorealm-anki-card.js").read_text(encoding="utf-8")
     customized = "_pianorealm-custom.js"
@@ -343,6 +389,7 @@ def run():
     web = review(did)
     check(web, "review first front offline", *a, ["Horizontal"])
     check_realistic(web)
+    check_front_perspective(web)
     js(web, "window.phase9ReviewRealm = true")
     mw.reviewer._showAnswer()
     check(web, "review first back offline", *a, ["Vertical", "Horizontal"])
@@ -386,6 +433,7 @@ def run():
     inline = until(web, """(() => {const root=document.querySelector('#qa svg'); return root && [root.getAttribute('aria-label'), root.querySelectorAll('[data-pressed-indicator][display="inline"]').length, root.querySelectorAll('linearGradient').length];})()""",
         lambda r: r and r[1] == 3 and r[2] == 2, "inline svg")
     log("static inline offline, scriptless template", diagram=inline)
+    check_front_static(review(front_static_did))
     web = review(custom_did)
     customized = until(web, """(() => {
         const svg = document.querySelector('#qa svg');

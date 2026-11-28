@@ -14,6 +14,7 @@ export function updateMotion(style: HTMLStyleElement, prefix: string, animation:
   const css = animation.enabled && animation.duration > 0 ? `
 @media (prefers-reduced-motion: no-preference) {
   ${root} > rect[data-note] { transition: fill ${timing}; }
+  ${root} > [data-key-front-face] { transition: transform ${timing}; }
   ${root} > [data-pressed-indicator] { display: inline; transition: opacity ${timing}; }
   ${root} > [data-pressed-indicator][display="none"] { opacity: 0; }
 }` : '';

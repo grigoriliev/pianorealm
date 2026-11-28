@@ -100,6 +100,8 @@ npm run dev:demo
 
 Open [the playground](http://127.0.0.1:5173/demo/) or use the port Vite prints. **Preview layout** changes the first diagram. The vertical C3–C5 and full A0–C8 diagrams show the same appearance and pressed selection at fixed intrinsic sizes. Scroll within a preview when its drawing exceeds the card width.
 
+The playground links to a [Realistic Front perspective comparison](http://127.0.0.1:5173/demo/front-perspective.html). Its C4–B4 controls press and release notes in both views. Click a key in the front view to try projected hit testing. **Download SVG** exports the current selection's settled state.
+
 Enter note names or integer MIDI numbers separated by spaces or commas, or try the C major and F♯ minor presets. **Show example annotations** adds a “Do” label, a circle and badge on C4, a highlight and text overlay on E4, and a number on G4. **Indicator only** and **Square** make the pressed state distinguishable by shape. The controls belong to the playground. The piano drawing itself is display-only.
 
 Under **Pressed colors**, choose **Shared color** for one picker or **Separate colors** for white-key and black-key pickers. Preview the fills with **Color and indicator** or **Color only**. Choose **Skin defaults** to clear the overrides.
@@ -221,7 +223,22 @@ piano.setOptions({ appearance: { pressedWhite: '#b24030', pressedBlack: '#307050
 
 Gradient and shadow definitions travel with the SVG and use instance-specific IDs. Static diagrams select a built-in skin and apply inline appearance options. [Generate static SVG](#generate-static-svg)
 
-Realistic uses depth gradients for the keytops and a translucent reflection across the width of each key. The reflection stays visible over the default pressed color and rotates with vertical layouts. An explicit `white` or `black` paint replaces that key type's material finish. An explicit pressed color replaces the finish on the keys showing that color. The lighting scales with the key bounds. Fine bevels and labels can become hard to see when a full keyboard is fitted to a narrow viewport. Set `appearance: { blackKeyShadow: 0 }` to use the gradient and bevel finish without the SVG filter.
+Realistic uses depth gradients for the keytops, a translucent reflection across the width of each key, and a shaded front face. The front face compresses on press and expands on release to suggest key travel. These details follow the depth axis in either layout and stay visible over the default pressed color. An explicit `white` or `black` paint replaces that key type's material finish. An explicit pressed color replaces the finish on the keys showing that color. The lighting scales with the key bounds. Fine bevels and labels can become hard to see when a full keyboard is fitted to a narrow viewport. Set `appearance: { blackKeyShadow: 0 }` to use the gradient and bevel finish without the SVG filter.
+
+### Front perspective
+
+Opt into `view: 'front-perspective'` on a horizontal `realistic` keyboard. Both mounted and static APIs support the option.
+
+```ts
+const options = { skin: 'realistic', view: 'front-perspective', range: { from: 'C4', to: 'B4' } } as const;
+const piano = new PianoKeyboard({ ...options, container });
+piano.pressKey('E4');
+const svg = PianoKeyboard.renderToSVG({ ...options, pressedKeys: ['E4'] });
+```
+
+Call `setView('top-down')` to return to the default. View switches retain the selected notes. To change to another skin or a vertical layout from Front perspective, set `view: 'top-down'` in the same `setOptions()` patch. The camera fits the keyboard’s intrinsic bounds and moves with the drawing when the host scrolls. `getNoteAtPoint()` resolves projected viewport positions to logical notes with black-key precedence. Decorative key gaps use the logical hit regions.
+
+Front perspective uses beveled polygons with rounded stroke joins. The `cornerRadius` token controls the Top-down rectangles. Press and release use the configured duration and easing, respect reduced motion, and update the projected faces. Static SVG includes the settled faces and projected clips. [Front perspective decision](docs/decisions/0005-front-perspective-view.md)
 
 ## Labels, highlights, and overlays
 
@@ -297,7 +314,7 @@ piano.setOptions({ animation: undefined }); // Restore the selected skin's motio
 
 Motion is enabled by default. Classic uses 160 ms with `ease-in-out`. Modern uses 150 ms with `ease-out`. The other built-ins and custom skins use 120 ms with `ease-out`. The exported `AnimationOptions` accepts a finite duration from 0 through 1000 ms and an `AnimationEasing` of `linear`, `ease`, `ease-in`, `ease-out` or `ease-in-out`. Overrides survive skin changes. Reset an individual field with `undefined` to use the current skin's default.
 
-Mounted keyboards fade pressed indicators and transition between solid key fills. Classic and Realistic switch immediately between gradient and solid fills, with their indicators still fading. Logical note state and SVG attributes update immediately. The motion stylesheet belongs to the mounted instance, so exported SVG shows the final appearance on its own.
+Mounted keyboards fade pressed indicators and transition between solid key fills. Classic and Realistic switch immediately between gradient and solid fills. Realistic also animates the front face in place with the configured duration and easing. Logical note state and SVG attributes update immediately. With reduced motion or animations disabled, the face switches directly to its endpoint. Exported SVG shows the settled appearance.
 
 `enabled: false` or a zero duration disables motion. Otherwise, the CSS media query enables transitions only when `prefers-reduced-motion: no-preference` matches. Preference changes take effect while mounted without JavaScript media-query listeners. Hosts that lack the CSS media feature show the final appearance immediately, and the JavaScript `matchMedia` API is optional. [Anki client test results](docs/guides/anki-integration.md#compatibility-matrix)
 

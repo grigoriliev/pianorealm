@@ -7,6 +7,7 @@ import { buildSvg, sizeSvg, updateKeyPresentation, updateSvg } from './dom-rende
 import { reserveLivePrefix } from './identifiers.js';
 import { measureContainer } from './measure.js';
 import { scopeMotion, updateMotion } from './motion.js';
+import { FrontMotion } from './front-motion.js';
 
 interface MountSizing {
   readonly mode: 'container' | 'fixed';
@@ -45,6 +46,8 @@ export class MountedSvg {
   #drawing: ReturnType<typeof buildSvg>;
   #intrinsicSize: Viewport;
   #viewport: Viewport | null = null;
+  #animation: ResolvedAnimation;
+  #frontMotion: FrontMotion | undefined;
   #active = false;
 
   constructor(
@@ -60,6 +63,7 @@ export class MountedSvg {
     this.#intrinsicSize = { width: scene.width, height: scene.height };
     this.#appearance = scene.appearance;
     this.#pressedMode = scene.pressedMode;
+    this.#animation = animation;
     this.#slot = this.#createSlot(sizing);
     this.#motionStyle = container.ownerDocument.createElement('style');
     this.#ids = reserveLivePrefix(container);
@@ -75,6 +79,7 @@ export class MountedSvg {
 
     this.#active = true;
     try {
+      this.#updateFrontMotion();
       this.resize();
       if (this.#slot !== container) {
         container.insertBefore(this.#slot, container.firstChild);
@@ -84,6 +89,16 @@ export class MountedSvg {
     } catch (error) {
       this.destroy();
       throw error;
+    }
+  }
+
+  #updateFrontMotion(): void {
+    const window = this.#container.ownerDocument.defaultView;
+    if (this.#drawing.projection && window) {
+      this.#frontMotion ??= new FrontMotion(window, this.#animation);
+    } else {
+      this.#frontMotion?.destroy();
+      this.#frontMotion = undefined;
     }
   }
 
@@ -157,7 +172,8 @@ export class MountedSvg {
   updateSizing(sizing: MountSizing, scene?: KeyboardScene): void {
     const keys = this.#drawing.keys;
     // MIDI fixes each key's layer and order. The same note set can be repositioned in place.
-    const replacesKeys = scene && (scene.keys.length !== keys.size || scene.keys.some(key => !keys.has(key.note)));
+    const replacesKeys = scene && (Boolean(scene.projection) !== Boolean(this.#drawing.projection)
+      || scene.keys.length !== keys.size || scene.keys.some(key => !keys.has(key.note)));
     const drawing = replacesKeys ? this.#buildDrawing(scene) : this.#drawing;
     const intrinsicSize = scene ? { width: scene.width, height: scene.height } : this.#intrinsicSize;
     const previousRoot = this.#drawing.root;
@@ -178,6 +194,7 @@ export class MountedSvg {
     }
 
     this.#cancelResize();
+    if (scene) this.#frontMotion?.finish();
     if (replacesKeys || changesMode) this.#position(drawing.root, sizing);
     if (replacesKeys) {
       if (viewport && previousRoot.parentNode === slot) slot.replaceChild(drawing.root, previousRoot);
@@ -194,6 +211,7 @@ export class MountedSvg {
     }
 
     this.#drawing = drawing;
+    if (scene) this.#updateFrontMotion();
     this.#sizing = sizing;
     this.#intrinsicSize = intrinsicSize;
     if (scene) {
@@ -204,10 +222,13 @@ export class MountedSvg {
   }
 
   setAnimation(animation: ResolvedAnimation): void {
+    this.#animation = animation;
+    this.#frontMotion?.setAnimation(animation);
     updateMotion(this.#motionStyle, this.#ids.prefix, animation);
   }
 
   restyle(scene: KeyboardScene): void {
+    this.#frontMotion?.finish();
     updateSvg(this.#drawing, scene, this.#ids.prefix);
     this.#appearance = scene.appearance;
     this.#pressedMode = scene.pressedMode;
@@ -215,7 +236,13 @@ export class MountedSvg {
 
   setKeyPressed(note: number, pressed: boolean): void {
     const nodes = this.#drawing.keys.get(note);
-    if (nodes) updateKeyPresentation(nodes, keyPresentation(nodes.kind, this.#appearance, pressed, this.#pressedMode), this.#ids.prefix);
+    if (!nodes) return;
+    const presentation = keyPresentation(nodes.kind, this.#appearance, pressed, this.#pressedMode);
+    updateKeyPresentation(nodes, presentation, this.#ids.prefix);
+    if (nodes.frontFace && nodes.projectFace) {
+      if (this.#frontMotion) this.#frontMotion.move(nodes.frontFace, nodes.projectFace, pressed);
+      else nodes.frontFace.setAttribute('points', nodes.projectFace(Number(pressed)));
+    }
   }
 
   resize(): void {
@@ -238,7 +265,9 @@ export class MountedSvg {
       if (!inverse) return null;
       const x = inverse.a * clientX + inverse.c * clientY + inverse.e;
       const y = inverse.b * clientX + inverse.d * clientY + inverse.f;
-      return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const projection = this.#drawing.projection;
+      return projection ? projection.unproject(x, y) : { x, y };
     } catch {
       // Legacy implementations can throw when inverting a singular matrix.
       return null;
@@ -280,6 +309,7 @@ export class MountedSvg {
     try {
       this.stopObserving();
     } finally {
+      this.#frontMotion?.destroy();
       this.#ids.release();
       this.#drawing.root.remove();
       this.#motionStyle.remove();
