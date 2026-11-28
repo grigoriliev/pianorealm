@@ -89,6 +89,17 @@ If you'd like to discuss a design or report a problem, [open an issue](https://g
 
 The private keyboard package builds locally. Follow its [developer setup and verification commands](packages/keyboard/README.md#development).
 
+### Run the keyboard demo
+
+From the repository root, install the keyboard package's dependencies if needed, then start the demo.
+
+```sh
+npm --prefix packages/keyboard ci
+npm --prefix packages/keyboard run dev:demo
+```
+
+Open [the keyboard playground](http://127.0.0.1:5173/demo/), using the port printed by Vite if it differs.
+
 ## License
 
 Pianorealm is licensed under the [Apache License 2.0](LICENSE).
