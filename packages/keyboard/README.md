@@ -106,6 +106,8 @@ The [local Ivory Top-down texture study](http://127.0.0.1:5173/demo/ivory-octave
 
 The Ivory study uses package-private artwork helpers. Its implementation history includes both browser verification commands, and the performance record includes the reproducible benchmarks. [Ivory implementation history](docs/IVORY_IMPLEMENTATION_HISTORY.md) · [Performance history](docs/IVORY_PERFORMANCE.md) · [Study decisions](ARCHITECTURE.md#local-ivory-study-decisions)
 
+When assigning Ivory implementation, parity, export, or performance work to a coding agent, include the repository-local skill. It points to the affected fixtures and the checks for each kind of change. [Ivory study skill](skills/ivory-study/SKILL.md)
+
 Enter note names or integer MIDI numbers separated by spaces or commas, or try the C major and F♯ minor presets. **Show example annotations** adds a “Do” label, a circle and badge on C4, a highlight and text overlay on E4, and a number on G4. **Indicator only** and **Square** make the pressed state distinguishable by shape. The controls belong to the playground. The piano drawing itself is display-only.
 
 Under **Pressed colors**, choose **Shared color** for one picker or **Separate colors** for white-key and black-key pickers. Preview the fills with **Color and indicator** or **Color only**. Choose **Skin defaults** to clear the overrides.

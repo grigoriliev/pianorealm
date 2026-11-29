@@ -15,6 +15,8 @@ Read what is needed for the task, especially:
 
 Confirm the current phase before writing code. **Phase 0 is planning and decisions only:** review contracts, propose/record ADRs, and update planning documents, but do not implement library functionality until the phase gate is satisfied.
 
+Load the Ivory study skill for tasks that change, debug, review, or verify the local Ivory Top-down implementation, its artwork or hit masks, offline SVG, or its parity fixtures and benchmarks. Include it for Realistic or Front perspective work when the task explicitly compares against Ivory. [Ivory study skill](skills/ivory-study/SKILL.md)
+
 ## Package responsibility
 
 `@pianorealm/keyboard` is a reusable, framework-independent **TypeScript/SVG visualization** library. It must not implement pointer, mouse, touch, or computer-key input; MIDI transport/device access; audio playback; or sound scheduling. Future Pianorealm packages integrate only via documented public contracts. Do not import the future `interaction`, `midi`, or `audio` packages.
