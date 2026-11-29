@@ -16,6 +16,7 @@ from aqt.theme import Theme, theme_manager
 
 REPORT = Path(os.environ["PIANOREALM_ANKI_TEST_REPORT"])
 PACKAGE = Path(os.environ["PIANOREALM_ANKI_TEST_PACKAGE"])
+DPR = int(os.environ["PIANOREALM_ANKI_TEST_DPR"])
 
 
 def log(step, **data):
@@ -46,8 +47,8 @@ def js(view, command):
     return result[0] if result else None
 
 
-def until(view, script, predicate, label):
-    deadline = time.monotonic() + 7
+def until(view, script, predicate, label, timeout=7):
+    deadline = time.monotonic() + timeout
     result = None
     while time.monotonic() < deadline:
         result = js(view, script)
@@ -196,6 +197,51 @@ def check_front_static(view):
     log("Front perspective SVG media and inline card offline", **result)
 
 
+def check_ivory(view, media, name):
+    fixture = PACKAGE / "tests/anki/ivory.js"
+    js(view, fixture.read_text(encoding="utf-8").strip() + f"({json.dumps(name)})")
+    result = until(view, "window.ivoryReviewerCheck", bool, f"Ivory {name} travel, hits and export", timeout=20)
+    assert "error" not in result, result
+    assert result["name"] == name and result["settledSvgParity"], result
+    expected_backing = {1: {"partial": [350, 311], "full": [759, 52]},
+                        2: {"partial": [699, 621], "full": [1519, 105]}}
+    assert result["dpr"] == DPR and result["fitted"] == expected_backing[DPR][name], result
+    assert result["origin"].startswith("http://127.0.0.1:"), result
+    markup = js(view, "(() => { const markup = window.ivoryReviewerSvg; window.ivoryReviewerSvg = null; return markup; })()")
+    assert isinstance(markup, str) and len(markup) == result["svgCharacters"], result
+    filename = f"_ivory-{name}-review.svg"
+    (media / filename).write_text(markup, encoding="utf-8")
+    log("Bundled Ivory animation, photographed hits and annotated export offline", **result)
+    return filename, result
+
+
+def check_ivory_static(view, filename, export):
+    evidence = """(({filename, overlayPoints}) => {
+        const card = document.querySelector('#qa');
+        const img = card?.querySelector('img');
+        if (!img?.complete || !img.naturalWidth) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const context = canvas.getContext('2d');
+        context.drawImage(img, 0, 0);
+        return {
+            size: [img.naturalWidth, img.naturalHeight],
+            localMedia: img.src === location.origin + '/' + filename,
+            scriptless: !card.querySelector('script'),
+            overlayPixels: overlayPoints.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data]),
+        };
+    })""" + f"({json.dumps(dict(filename=filename, overlayPoints=export['overlayPoints']))})"
+    result = until(view, evidence, bool, f"Ivory {export['name']} static SVG media")
+    expected_pixels = [[35, 198, 236, 255]]
+    if export["name"] == "full":
+        expected_pixels.append([226, 33, 119, 255])
+    assert result == {
+        "size": export["svgSize"], "localMedia": True, "scriptless": True, "overlayPixels": expected_pixels,
+    }, result
+    log("Ivory annotated SVG media on a scriptless card offline", name=export["name"], **result)
+
+
 def make_deck(mw, title, front, back, css, chords):
     models = mw.col.models
     note_type = models.new("Phase 9 " + title)
@@ -310,7 +356,7 @@ def add_notes_using_window(mw, model):
 
 def run():
     mw = aqt.mw
-    log("environment", app=aqt.appVersion, qt=QT_VERSION_STR, profile=mw.pm.name)
+    log("environment", app=aqt.appVersion, qt=QT_VERSION_STR, profile=mw.pm.name, requestedDpr=DPR)
     assert mw.pm.name == "Guide Test" and mw.col.note_count() == 0, "expected a fresh test profile"
     guide = (PACKAGE / "docs/guides/anki-integration.md").read_text(encoding="utf-8")
     front, back, static_image = re.findall(r"```html\n(.*?)```", guide, re.S)[:3]
@@ -441,6 +487,14 @@ def run():
             !!svg.querySelector('[data-layer="labels"] text')];
     })()""", lambda r: r == [3, True], "guide customization")
     log("customization example", square_markers=customized[0], labels=customized[1])
+    # Create the Ivory export decks after the guide's review and undo checks.
+    mw.resize(max(mw.width(), 960), mw.height())
+    exports = [check_ivory(web, media, name) for name in ("partial", "full")]
+    for filename, export in exports:
+        ivory_static_did, _ = make_deck(mw, f"Ivory {export['name']} SVG",
+            f'<span hidden>{{{{text:Chord}}}}</span><img src="{filename}" alt="Annotated Ivory keyboard">',
+            "{{text:Chord}}", "", [" ".join(map(str, export["notes"]))])
+        check_ivory_static(review(ivory_static_did), filename, export)
     web = review(invalid_did)
     invalid = until(web, READ, lambda r: r and 'Enter 1' in r["status"] and r.get("owner") == 0, "malformed field")
     log("invalid chord diagnostic", status=invalid["status"])

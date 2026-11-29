@@ -115,7 +115,7 @@ def read_events(evidence):
     return events
 
 
-def run(executable, report):
+def run(executable, report, dpr):
     with tempfile.TemporaryDirectory(prefix="pianorealm-anki-") as temporary:
         root = Path(temporary)
         base = root / "profile"
@@ -135,7 +135,8 @@ def run(executable, report):
         addon.mkdir(parents=True)
         shutil.copyfile(Path(__file__).with_name("guide_addon.py"), addon / "__init__.py")
 
-        desktop_env = dict(environment, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+        desktop_env = dict(environment, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+                           QT_SCALE_FACTOR=str(dpr), PIANOREALM_ANKI_TEST_DPR=str(dpr))
         # The namespace maps the current user to root. QtWebEngine needs this setting for that launch.
         desktop_env["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
         log = root / "anki.log"
@@ -189,6 +190,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--anki", required=True, type=Path, help="path to the extracted anki executable")
     parser.add_argument("--report", type=Path, help="save the WebView assertions as a JSONL file")
+    parser.add_argument("--dpr", type=int, choices=(1, 2), default=1, help="expected reviewer device pixel ratio (default: 1)")
     args = parser.parse_args()
     executable = args.anki.resolve()
     if not sys.platform.startswith("linux"):
@@ -204,7 +206,7 @@ def main():
         parser.error("run npm run build from packages/keyboard first")
     signal.signal(signal.SIGTERM, on_sigterm)
     try:
-        run(executable, args.report)
+        run(executable, args.report, args.dpr)
     except KeyboardInterrupt:
         parser.exit(130, "Anki test interrupted\n")
     except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:

@@ -155,7 +155,11 @@ npm run build
 python3 tests/anki/run.py --anki "/path/to/extracted/anki" --report /tmp/pianorealm-anki-results.jsonl
 ```
 
+Add `--dpr 2` to repeat the checklist at high DPI. The runner sets the Qt scale for the temporary process and checks the reviewer’s actual `devicePixelRatio` and Canvas backing dimensions for both Ivory ranges.
+
 The runner creates and removes a temporary profile and serves local media over loopback in a namespace with no external routes. It needs no Anki account or running desktop session. It reads the HTML templates, styling, customization, and SVG example from this guide. The test checks setup through **Manage Note Types**, **Fields**, **Cards**, and **Add**, then exercises preview, review, resizing, night mode, static SVG, and bad-input and missing-media diagnostics. During review it also checks two Realistic mounts, rasterizes the exported skin with and without its optional shadow, and tests Front perspective travel and projected hits. It checks the Front perspective SVG as both an image and inline markup on a card without keyboard scripts.
+
+The same run selects bundled Ivory in the reviewer. It samples E4 and F♯4 in D♯4–F♯4, then plays an eight-note A0–C8 chord in two staggered batches. The full-range test checks all eight B–C seams and both endpoints during travel. Both exports are compared with the settled Canvas and reopened from local media on cards without keyboard scripts. [Ivory fixture](../../tests/anki/ivory.js)
 
 A successful run prints `PASS` and exits with status 0. The optional `--report` argument saves the client version and observations as JSON Lines, including any observations recorded before a failure. If Anki fails to start or a check fails, the runner exits nonzero and prints Anki's log. The runner stops its child processes on timeout or interruption. If `unshare` or `ip link set lo up` fails with a permission error, use a Linux environment that supports user network namespaces for this test.
 
@@ -171,6 +175,8 @@ The Linux result comes from an automated run of the actual Anki Desktop applicat
 | Anki Desktop | macOS | — | Review, navigate, theme, offline and static | Untested |
 | Anki Desktop | Debian 13.8 x86-64 | 26.09.3, QtWebEngine 6.11.2 (Chromium 140) | Preview, two-card review and return, light and night mode, 210 px width, offline local media, static SVG image and inline SVG | Passed in an isolated offscreen profile |
 | Anki Desktop | Debian 13.8 x86-64 | 26.09.3, QtWebEngine 6.11.2 (Chromium 140) | Horizontal Realistic Front perspective C4–B4, press/release, projected hits, and offline static media and inline SVG | Passed on 2026-11-28 in an isolated offscreen profile |
+| Anki Desktop | Debian 13.8 x86-64 | 26.09.3, QtWebEngine 6.11.2 (Chromium 140) | Bundled Ivory Top-down at DPR 1 and 2, D♯4–F♯4 press/release and photographed hits, B4–C5 seam, annotated SVG from local media | Passed on 2026-11-29 in isolated offscreen profiles. [Evidence](../../PROJECT_STATE.md#ivory-in-anki-desktop) |
+| Anki Desktop | Debian 13.8 x86-64 | 26.09.3, QtWebEngine 6.11.2 (Chromium 140) | Bundled Ivory Top-down A0–C8 at DPR 1 and 2, staggered chord, all eight B–C seams and both endpoints, annotated SVG from local media | Passed on 2026-11-29 in isolated offscreen profiles. [Evidence](../../PROJECT_STATE.md#ivory-in-anki-desktop) |
 | AnkiDroid | Android | — | Synced media, rotate, navigate, theme, offline and static | Untested |
 | AnkiMobile | iOS/iPadOS | — | Synced media, rotate, navigate, theme, offline and static | Untested |
 | AnkiWeb | Browser/device unverified | — | Connected static display and script policy | Untested |
