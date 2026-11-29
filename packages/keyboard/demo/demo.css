@@ -36,6 +36,10 @@ h1 {
   grid-column: 1 / -1;
 }
 
+.samples[data-ivory] #horizontal {
+  grid-column: 1 / -1;
+}
+
 .sample header {
   display: flex;
   justify-content: space-between;

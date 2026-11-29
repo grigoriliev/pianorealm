@@ -8,6 +8,7 @@ import { validateRecord } from '../internal/validate-record.js';
 import { defaultNotation, validateNotation } from '../notes/notation.js';
 import type { NotationOptions } from '../notes/notation.js';
 import { normalizeRange } from '../notes/ranges.js';
+import { bundledIvoryRange } from '../scene/ivory-study.js';
 import type { MidiRange, NoteRange } from '../notes/ranges.js';
 import { normalizeAnimation, resolveAnimation } from './animation.js';
 import type { AnimationOptions, ResolvedAnimation } from './animation.js';
@@ -199,6 +200,10 @@ export function normalizeConfig(
   }
   if (view === 'front-perspective' && (orientation !== 'horizontal' || skin !== 'realistic')) {
     throw new RangeError('Front perspective requires horizontal orientation and the Realistic skin');
+  }
+  if (skin === 'ivory') {
+    if (orientation !== 'horizontal') throw new RangeError('Ivory requires horizontal Top-down orientation');
+    bundledIvoryRange(range);
   }
   let overrides = previous.overrides;
   if (Object.hasOwn(patch, 'appearance')) {

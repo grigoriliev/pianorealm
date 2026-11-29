@@ -1,9 +1,9 @@
 import { formatNote, PianoKeyboard } from '../src/index.js';
 import type { KeyboardOptionsPatch } from '../src/index.js';
+import { loadIvoryArtwork } from '../src/ivory/artwork.js';
+import { mountIvoryDisplay } from '../src/ivory/display.js';
 import { ivoryAnimatedNotes, ivoryHeight, ivoryLastFrame, ivoryRanges, ivoryWidth, withIvoryArtwork } from '../src/scene/ivory-study.js';
 import type { IvoryPng, IvoryRange } from '../src/scene/ivory-study.js';
-import { loadIvoryArtwork } from './ivory-artwork.js';
-import { mountIvoryDisplay } from './ivory-display.js';
 
 function element<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -83,7 +83,12 @@ async function prepare(): Promise<void> {
     const range = rangePicker.value as IvoryRange;
     const { from, to } = ivoryRanges[range];
     const notesRange = { from, to };
-    const { composite, noteAtPixel, width } = await loadIvoryArtwork(picker.files, range);
+    const files = new Map(Array.from(picker.files, file => [file.name, file]));
+    const { composite, noteAtPixel, width } = await loadIvoryArtwork(octaveHost.ownerDocument, range, name => {
+      const file = files.get(name);
+      if (!file) throw new Error(`Missing ${name}. Choose the Ivory piano_full folder.`);
+      return file;
+    });
     const notes = octave?.getPressedKeys() ?? [];
     octave?.destroy();
     display?.dispose();

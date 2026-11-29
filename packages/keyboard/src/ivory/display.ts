@@ -1,4 +1,4 @@
-import { ivoryHeight } from '../src/scene/ivory-study.js';
+import { ivoryHeight } from '../scene/ivory-study.js';
 
 export function mountIvoryDisplay(
   canvas: HTMLCanvasElement, composite: (frames: readonly number[]) => HTMLCanvasElement,

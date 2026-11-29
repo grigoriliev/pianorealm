@@ -9,14 +9,17 @@ interface KeyTravel {
   duration: number;
 }
 
-/** The local Ivory fixture uses the reference curves at its default velocity of 80. */
+/** Use the reference curves at Ivory's default velocity of 80. */
 export class IvoryMotion {
   readonly #keys = new Map<number, KeyTravel>();
   readonly #preference: MediaQueryList | undefined;
   #request: number | undefined;
   #frames: number[];
 
-  constructor(private readonly window: Window, private readonly scene: IvoryScene) {
+  constructor(
+    private readonly window: Window, scene: IvoryScene,
+    private readonly presentFrame = scene.artwork.presentFrame,
+  ) {
     this.#preference = window.matchMedia?.('(prefers-reduced-motion: no-preference)');
     this.#preference?.addEventListener?.('change', this.finish);
     ivoryAnimatedNotes(scene.artwork.range).forEach((note, index) => {
@@ -24,14 +27,14 @@ export class IvoryMotion {
       this.#keys.set(note, { depth, from: depth, target: depth, started: 0, duration: 0 });
     });
     this.#frames = scene.pressed.map(held => Number(held) * ivoryLastFrame);
-    scene.artwork.presentFrame?.(this.#frames);
+    presentFrame?.(this.#frames);
   }
 
   move(note: number, pressed: boolean, animate: boolean): void {
     const key = this.#keys.get(note);
     if (!key) return;
     key.target = Number(pressed);
-    if (!animate || !this.scene.artwork.presentFrame || !this.#preference?.matches
+    if (!animate || !this.presentFrame || !this.#preference?.matches
         || typeof this.window.requestAnimationFrame !== 'function'
         || typeof this.window.cancelAnimationFrame !== 'function') {
       this.#settle(key);
@@ -47,8 +50,7 @@ export class IvoryMotion {
   #paint(): void {
     const frames = Array.from(this.#keys.values(), key => Math.round(key.depth * ivoryLastFrame));
     if (frames.every((frame, index) => frame === this.#frames[index])) return;
-    const { artwork } = this.scene;
-    artwork.presentFrame?.(frames);
+    this.presentFrame?.(frames);
     this.#frames = frames;
   }
 

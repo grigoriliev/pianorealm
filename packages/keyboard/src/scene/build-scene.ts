@@ -137,9 +137,10 @@ export function buildScene(
   const projection = config.view === 'front-perspective' ? createFrontProjection(layout.width, layout.height) : undefined;
   const materialRange = ivoryRanges[artwork?.range ?? 'octave'];
   const { whiteKeyWidth, blackKeyWidth, blackKeyHeight } = config.sizing;
-  const ivory = artwork && pressed && config.skin === 'realistic' && horizontal && !projection
-    && from === materialRange.from && to === materialRange.to && layout.height === ivoryHeight
-    && whiteKeyWidth === ivoryWidth / 7 && blackKeyWidth === 116 && blackKeyHeight === 466
+  const matchesStudy = config.skin === 'realistic' && layout.height === ivoryHeight
+    && whiteKeyWidth === ivoryWidth / 7 && blackKeyWidth === 116 && blackKeyHeight === 466;
+  const ivory = artwork && pressed && (config.skin === 'ivory' || matchesStudy) && horizontal && !projection
+    && from === materialRange.from && to === materialRange.to
     ? Object.freeze({ artwork, width: materialRange.width, pressed: Object.freeze(ivoryAnimatedNotes(artwork.range).map(note => pressed.has(note))) }) : undefined;
   const visualKeys = ivory ? layout.keys.map(key => {
     const bounds = ivoryKeyBounds.get(key.note);

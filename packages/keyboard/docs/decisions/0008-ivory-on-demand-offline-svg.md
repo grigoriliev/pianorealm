@@ -8,7 +8,7 @@ An Ivory export needs the selected keys’ settled surfaces, cavities, ordering 
 
 ## Decision
 
-- At download time capture the range, pressed notes and annotation options. Compose just the selected settled state at native resolution using the same artwork compositor as the live study. The live display has its own backing store, so composing the export leaves the displayed animation frame intact. Use Canvas `toBlob()` for asynchronous PNG encoding, then prepare an embedded data URL for the serializer. [Download handler](../../demo/ivory-octave.ts) · [Shared artwork compositor](../../demo/ivory-artwork.ts)
+- At download time capture the range, pressed notes and annotation options. Compose just the selected settled state at native resolution using the same artwork compositor as the live study. The live display has its own backing store, so composing the export leaves the displayed animation frame intact. Use Canvas `toBlob()` for asynchronous PNG encoding, then prepare an embedded data URL for the serializer. [Download handler](../../demo/ivory-octave.ts) · [Shared artwork compositor](../../src/ivory/artwork.ts)
 - Supply the PNG and its selected note identities through the private artwork association. Check the embedded PNG data-URL form and require its notes to match the scene’s selected animated notes. `PianoKeyboard.renderToSVG()` remains synchronous and DOM-independent. It writes the validated embedded image with the shared scene’s dimensions, identifiers, labels and overlays. The download is scriptless and opens offline. [Private snapshot input](../../src/scene/ivory-study.ts) · [Texture description](../../src/svg/ivory-texture.ts) · [Serializer](../../src/svg/serialize.ts)
 
 ## Alternatives

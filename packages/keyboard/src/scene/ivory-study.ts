@@ -1,4 +1,4 @@
-// Internal fixture only. The caller prepares neutral PNGs from the local Ivory artwork.
+// Native dimensions and tile bounds for the neutral Top-down Ivory artwork.
 export const ivoryWidth = 1464;
 export const ivoryHeight = 750;
 export const ivoryLastFrame = 20;
@@ -11,6 +11,18 @@ export const ivoryRanges = {
   'black-ends': { from: 63, to: 66, origin: 210, width: 844 },
 } as const;
 export type IvoryRange = keyof typeof ivoryRanges;
+
+const bundledRanges = ['full', 'octave', 'two-octaves', 'black-ends'] as const satisfies readonly IvoryRange[];
+
+export function bundledIvoryRange({ from, to }: { from: number; to: number }): IvoryRange {
+  const range = bundledRanges.find(name => ivoryRanges[name].from === from && ivoryRanges[name].to === to);
+  if (!range) throw new RangeError('Ivory supports A0–C8, C4–B4, C4–B5, and D♯4–F♯4');
+  return range;
+}
+
+export const ivoryDimensions = Object.freeze({
+  whiteKeyWidth: ivoryWidth / 7, whiteKeyHeight: ivoryHeight, blackKeyWidth: 116, blackKeyHeight: 466,
+});
 function repeatOctaves<Key extends { note: number; x: number }>(keys: readonly Key[]): readonly Key[] {
   return Array.from({ length: 9 }, (_, index) => index - 4).flatMap(octave =>
     keys.map(key => ({ ...key, note: key.note + 12 * octave, x: key.x + ivoryWidth * octave })));
@@ -55,9 +67,12 @@ export interface IvoryArtwork {
   readonly range?: IvoryRange;
   /** A single native composite for the export's selected notes. */
   readonly snapshot?: Readonly<{ png: IvoryPng; notes: readonly number[] }>;
-  /** Browser study only. Static serialization only reads the snapshot. */
+  readonly live?: Readonly<{
+    composite: (frames: readonly number[]) => HTMLCanvasElement;
+    noteAtPixel: (x: number, y: number) => number | null;
+  }>;
+  /** Presentation callbacks used by the local study, which supplies its own Canvas. */
   readonly presentFrame?: (frames: readonly number[]) => void;
-  /** Browser study only. Resolve client coordinates against the resting artwork. */
   readonly hitTest?: (clientX: number, clientY: number) => number | null;
 }
 

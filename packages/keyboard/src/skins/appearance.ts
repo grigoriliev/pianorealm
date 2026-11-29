@@ -115,6 +115,7 @@ const builtInSkins = {
   minimal: minimalAppearance,
   classic,
   realistic,
+  ivory: realistic,
   modern: normalizeAppearance({
     background: '#cbd5df', white: '#f4f8fc', black: '#203143', boundary: '#536577',
     cornerRadius: 2.5, blackKeyShadow: 0.18, pressed: '#306997',

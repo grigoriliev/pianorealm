@@ -5,6 +5,22 @@ import type { IvoryArtwork, IvoryPng } from '../../src/scene/ivory-study.js';
 
 const png: IvoryPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
 const whitePng: IvoryPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP4DwABAQEAsTj2FAAAAABJRU5ErkJggg==';
+
+describe('bundled Ivory SVG configuration', () => {
+  it('requires browser preparation for a textured export while vector SVG stays synchronous', async () => {
+    expect(() => PianoKeyboard.renderToSVG({ skin: 'ivory' })).toThrow(/renderToSVGAsync/);
+    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory' })).rejects.toThrow(/requires a browser/);
+    const vector = { skin: 'realistic', idPrefix: 'vector-svg' } as const;
+    expect(await PianoKeyboard.renderToSVGAsync(vector)).toBe(PianoKeyboard.renderToSVG(vector));
+  });
+
+  it('rejects unavailable Ivory orientations, views, and ranges before artwork loads', async () => {
+    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory', orientation: 'vertical' })).rejects.toThrow(/horizontal/);
+    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory', view: 'front-perspective' })).rejects.toThrow(/Front perspective/);
+    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory', range: { from: 'E4', to: 'F#4' } })).rejects.toThrow(/Ivory supports/);
+  });
+});
+
 const artwork: IvoryArtwork = {
   presentFrame: () => { throw new Error('Static export must use a prepared endpoint'); },
   hitTest: () => { throw new Error('Static export must not query a mounted hit mask'); },

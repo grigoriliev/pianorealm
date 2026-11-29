@@ -290,7 +290,7 @@ Decorations use intrinsic coordinates. Position fractions run along pitch, from 
 
 Skin objects **only** describe resolved appearance: backgrounds, key fills, borders, radii, shadow/gradient treatments, label colors, active-state visuals, indicator styles, and animation defaults. A skin **MUST NOT** change pitch order, MIDI numbers, state semantics, event delivery, or input behavior.
 
-The built-in skins are `minimal`, `classic`, `realistic`, `modern`, `neon`, `dark`, and `high-contrast`. `registerSkin(name, appearance)` validates and copies tokens into the keyboard instance, where `setSkin(name)` can select them. [Supported appearance tokens](README.md#skins-and-appearance)
+The built-in skins are `minimal`, `classic`, `realistic`, `ivory`, `modern`, `neon`, `dark`, and `high-contrast`. `registerSkin(name, appearance)` validates and copies tokens into the keyboard instance, where `setSkin(name)` can select them. Built-in Ivory uses native artwork geometry, a Canvas key bed, and photographed hits under its own ADR. [Supported appearance tokens](README.md#skins-and-appearance) · [Built-in Ivory ADR](docs/decisions/0009-bundled-ivory-skin.md)
 
 Resolution applies Minimal defaults, selected skin tokens and explicit instance overrides in that order. The accepted policy places explicit accessibility settings last when they are introduced. Key dimensions belong to sizing options. [Configuration ADR](docs/decisions/0001-notes-configuration-and-state.md)
 
@@ -499,8 +499,9 @@ The [Phase 0 review](docs/PHASE_0_REVIEW.md) records the audit, architecture ske
 
 ## Local Ivory study decisions
 
-These records govern the local horizontal Top-down experiment. The public Realistic appearance, assets and supported hosts remain governed by the package contracts. The history and benchmark records document the evidence for the study’s choices and the work still open for production adoption. [Implementation history](docs/IVORY_IMPLEMENTATION_HISTORY.md) · [Performance history](docs/IVORY_PERFORMANCE.md)
+These records govern the local horizontal Top-down experiment and its bundled successor. Realistic has its own vector appearance and supported views. The history and benchmark records document the evidence for the Ivory decisions. [Implementation history](docs/IVORY_IMPLEMENTATION_HISTORY.md) · [Performance history](docs/IVORY_PERFORMANCE.md)
 
 - [Native Canvas composition, mounted motion and SVG layers](docs/decisions/0006-ivory-top-down-presentation.md)
 - [Photographed hit masks and range endpoints](docs/decisions/0007-ivory-photographed-hit-testing.md)
 - [Settled on-demand offline SVG export](docs/decisions/0008-ivory-on-demand-offline-svg.md)
+- [Bundled artwork, mounted readiness and public Ivory export](docs/decisions/0009-bundled-ivory-skin.md)

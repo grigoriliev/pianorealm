@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -45,6 +45,11 @@ test('packed ESM and declarations work for an external consumer without DOM or s
       const sourceMap = JSON.parse(readFileSync(join(dist, name + '.map'), 'utf8'));
       assert.ok(sourceMap.sources.every(source => /^\.\.\/src\//.test(source)), name);
     }
+    const pngs = new Set(packed.filter(path => path.endsWith('.png')));
+    const assetDir = join(root, 'src/ivory/ivory-assets');
+    const sources = new Set(readdirSync(assetDir).filter(name => name.endsWith('.png'))
+      .map(name => readFileSync(join(assetDir, name)).toString('base64')));
+    assert.deepEqual(new Set([...pngs].map(name => readFileSync(join(root, name)).toString('base64'))), sources);
     writeFileSync(join(consumer, 'package.json'), '{"private":true}');
     await npm(['install', join(consumer, pack.filename)], consumer);
     const fixture = join(consumer, 'consumer.mts');

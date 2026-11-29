@@ -7,11 +7,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const decodeSource = decodeSourceText();
+const bundled = process.argv.includes('--bundled');
 const directory = await mkdtemp(join(tmpdir(), 'pianorealm-ivory-chrome-'));
 let chrome;
 try {
   const build = spawnSync('python3', ['-B', fileURLToPath(new URL('./firefox-ivory-octave.py', import.meta.url)),
-    '--build-fixture', directory], { stdio: 'inherit' });
+    '--build-fixture', directory, ...(bundled ? ['--bundled'] : [])], { stdio: 'inherit' });
   assert.equal(build.status, 0, 'build the shared local fixture');
   chrome = spawn(process.env.CHROME_BIN || 'google-chrome', [
     '--headless', '--no-first-run', '--disable-background-networking', '--remote-debugging-pipe',
@@ -82,6 +83,7 @@ try {
   ];
   for (const [{ name, width: nativeWidth, origin, notes }, dpr] of ranges.flatMap(range => [[range, 1], [range, 2]])) {
     if (benchmark && name !== 'full') continue;
+    if (bundled && name === 'partial') continue;
     const query = `?dpr=${dpr}&range=${name}${benchmark ? '&benchmark=1' : ''}`;
     await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: dpr, mobile: false });
     const { errorText } = await send('Page.navigate', { url: `${fixture}${query}` });
@@ -109,6 +111,7 @@ try {
       assert.equal(result.pixels, 0, JSON.stringify({ ...sizing, ...result }));
       console.log(`PASS on-screen ${sizing.label} at DPR ${dpr}`);
     }
+    if (bundled) continue;
     await evaluate('showIvoryAnnotations(false, 1)');
     const plain = await shot();
     const geometry = await evaluate('showIvoryAnnotations(true, 1)');

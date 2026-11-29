@@ -1,4 +1,5 @@
 import type { ResolvedAnimation } from '../config/animation.js';
+import { mountIvoryDisplay } from '../ivory/display.js';
 import { keyPresentation } from '../scene/build-scene.js';
 import type { KeyboardScene } from '../scene/build-scene.js';
 import type { Viewport } from './attributes.js';
@@ -50,6 +51,7 @@ export class MountedSvg {
   #animation: ResolvedAnimation;
   #frontMotion: FrontMotion | undefined;
   #ivoryMotion: IvoryMotion | undefined;
+  #ivoryLayer: { host: HTMLDivElement; canvas: HTMLCanvasElement; display: ReturnType<typeof mountIvoryDisplay> } | undefined;
   #active = false;
 
   constructor(
@@ -107,9 +109,44 @@ export class MountedSvg {
 
   #updateIvoryMotion(): void {
     this.#ivoryMotion?.destroy();
-    const window = this.#container.ownerDocument.defaultView;
+    this.#removeIvoryLayer();
+    const document = this.ownerDocument;
+    const window = document.defaultView;
     const ivory = this.#drawing.ivory;
-    this.#ivoryMotion = window && ivory ? new IvoryMotion(window, ivory) : undefined;
+    const live = ivory?.artwork.live;
+    if (window && ivory && live) {
+      const host = document.createElement('div');
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'display:block;position:absolute;pointer-events:none';
+      host.appendChild(canvas);
+      const display = mountIvoryDisplay(canvas, live.composite, live.noteAtPixel, ivory.width);
+      this.#ivoryLayer = { host, canvas, display };
+    }
+    this.#ivoryMotion = window && ivory ? new IvoryMotion(window, ivory, this.#ivoryLayer?.display.presentFrame) : undefined;
+  }
+
+  #removeIvoryLayer(): void {
+    this.#ivoryLayer?.display.dispose();
+    this.#ivoryLayer?.host.remove();
+    this.#ivoryLayer = undefined;
+  }
+
+  #positionIvoryLayer(viewport: Viewport): HTMLElement {
+    const { host, canvas, display } = this.#ivoryLayer!;
+    const { width, height } = this.#intrinsicSize;
+    const scale = Math.min(viewport.width / width, viewport.height / height);
+    const position = this.#sizing.mode === 'fixed' ? 'relative' : 'absolute';
+    host.style.cssText = `position:${position};top:0;left:0;display:block;width:${viewport.width}px;height:${viewport.height}px`;
+    canvas.style.left = `${(viewport.width - width * scale) / 2}px`;
+    canvas.style.top = `${(viewport.height - height * scale) / 2}px`;
+    canvas.style.width = `${width * scale}px`;
+    canvas.style.height = `${height * scale}px`;
+    this.#drawing.root.style.cssText = 'position:absolute;top:0;left:0';
+    if (host.parentNode !== this.#slot) this.#slot.appendChild(host);
+    display.resize();
+    return host;
   }
 
   #buildDrawing(scene: KeyboardScene): ReturnType<typeof buildSvg> {
@@ -181,6 +218,7 @@ export class MountedSvg {
 
   updateSizing(sizing: MountSizing, scene?: KeyboardScene): void {
     const keys = this.#drawing.keys;
+    const previousArtwork = this.#drawing.ivory?.artwork;
     // MIDI fixes each key's layer and order. The same note set can be repositioned in place.
     const replacesKeys = scene && (Boolean(scene.projection) !== Boolean(this.#drawing.projection)
       || scene.keys.length !== keys.size || scene.keys.some(key => !keys.has(key.note)));
@@ -192,20 +230,21 @@ export class MountedSvg {
     const observer = changesMode && sizing.mode === 'container' ? this.#observe() : undefined;
     let viewport: Viewport | null;
     // Measure container mode without the old fixed SVG contributing to host size.
-    const detaching = changesMode && sizing.mode === 'container' && previousRoot.parentNode === this.#container;
-    const next = previousRoot.nextSibling;
-    if (detaching) previousRoot.remove();
+    const previousContent = this.#ivoryLayer?.host ?? previousRoot;
+    const detaching = changesMode && sizing.mode === 'container' && previousContent.parentNode === this.#container;
+    const next = previousContent.nextSibling;
+    if (detaching) previousContent.remove();
     try {
       viewport = this.#measure(intrinsicSize, sizing);
     } catch (error) {
-      if (detaching) this.#container.insertBefore(previousRoot, next);
+      if (detaching) this.#container.insertBefore(previousContent, next);
       observer?.disconnect();
       throw error;
     }
 
     this.#cancelResize();
     if (scene) this.#frontMotion?.finish();
-    if (replacesKeys || changesMode) this.#position(drawing.root, sizing);
+    if (scene || changesMode) this.#position(drawing.root, sizing);
     if (replacesKeys) {
       if (viewport && previousRoot.parentNode === slot) slot.replaceChild(drawing.root, previousRoot);
       else previousRoot.remove();
@@ -223,7 +262,7 @@ export class MountedSvg {
     this.#drawing = drawing;
     if (scene) {
       this.#updateFrontMotion();
-      this.#updateIvoryMotion();
+      if (scene.ivory?.artwork !== previousArtwork) this.#updateIvoryMotion();
     }
     this.#sizing = sizing;
     this.#intrinsicSize = intrinsicSize;
@@ -272,7 +311,22 @@ export class MountedSvg {
   }
 
   get ivoryHitTest() {
-    return this.#drawing.ivory?.artwork.hitTest;
+    return this.#ivoryLayer ? this.#hitMountedIvory : this.#drawing.ivory?.artwork.hitTest;
+  }
+
+  #hitMountedIvory = (clientX: number, clientY: number): number | null => {
+    const screen = this.#drawing.root.getScreenCTM?.();
+    // Regular fitting uses the exact Canvas bounds, which can round differently from the SVG viewport.
+    if (screen && screen.a > 0 && screen.a === screen.d && screen.b === 0 && screen.c === 0) {
+      return this.#ivoryLayer?.display.hitTest(clientX, clientY) ?? null;
+    }
+    const point = this.toLayoutPoint(clientX, clientY);
+    if (!point) return null;
+    return this.#drawing.ivory?.artwork.live?.noteAtPixel(Math.floor(point.x), Math.floor(point.y)) ?? null;
+  };
+
+  get ownerDocument(): Document {
+    return this.#container.ownerDocument;
   }
 
   toLayoutPoint(clientX: number, clientY: number): { x: number; y: number } | null {
@@ -299,6 +353,7 @@ export class MountedSvg {
     const { root } = this.#drawing;
     if (!viewport) {
       root.remove();
+      this.#ivoryLayer?.host.remove();
       this.#viewport = null;
     } else {
       const previous = this.#viewport;
@@ -308,8 +363,9 @@ export class MountedSvg {
         sizeSvg(root, viewport);
         this.#viewport = Object.freeze(viewport);
       }
-      if (root.parentNode !== this.#slot) {
-        this.#slot.appendChild(root);
+      const host = this.#ivoryLayer ? this.#positionIvoryLayer(viewport) : this.#slot;
+      if (root.parentNode !== host) {
+        host.appendChild(root);
       }
     }
   }
@@ -332,6 +388,7 @@ export class MountedSvg {
     } finally {
       this.#frontMotion?.destroy();
       this.#ivoryMotion?.destroy();
+      this.#removeIvoryLayer();
       this.#ids.release();
       this.#drawing.root.remove();
       this.#motionStyle.remove();

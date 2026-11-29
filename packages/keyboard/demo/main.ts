@@ -20,6 +20,9 @@ const ranges = {
   octaves: { from: 'C3', to: 'C5' },
   partial: { from: 'F#3', to: 'D#4' },
   full: { from: 'A0', to: 'C8' },
+  ivoryOctave: { from: 'C4', to: 'B4' },
+  ivoryTwoOctaves: { from: 'C4', to: 'B5' },
+  ivoryBlackEnds: { from: 'D#4', to: 'F#4' },
 } satisfies Record<string, NonNullable<KeyboardOptions['range']>>;
 
 function find<E extends HTMLElement>(selector: string): E {
@@ -31,6 +34,10 @@ function find<E extends HTMLElement>(selector: string): E {
 const form = find<HTMLFormElement>('#controls');
 const notes = find<HTMLInputElement>('#notes');
 const error = find('#error');
+const skinPicker = find<HTMLSelectElement>('#skin');
+const rangePicker = find<HTMLSelectElement>('#range');
+const orientationPicker = find<HTMLSelectElement>('#orientation');
+const ivoryStatus = find('#ivory-status');
 const code = find<HTMLTextAreaElement>('#example');
 const copyStatus = find('#copy-status');
 const sizing = find<HTMLSelectElement>('#sizing');
@@ -63,6 +70,7 @@ let previewViewport: KeyboardEventMap['resized'] = initialWidth && initialHeight
 const keyboards = samples.map(({ container, layout }) => new PianoKeyboard({ container, ...options, ...layout }));
 let pressedKeys: number[] = [];
 let exportIndex = 0;
+let previewRequest = 0;
 const exportNamespace = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 function staticOptions(index: number, idPrefix: string): StaticKeyboardOptions {
@@ -71,6 +79,7 @@ function staticOptions(index: number, idPrefix: string): StaticKeyboardOptions {
   const selectedSizing: SizingOptions | undefined = sample.layout?.sizing ?? sizing;
   return {
     ...visuals,
+    skin: index > 0 && visuals.skin === 'ivory' ? 'realistic' : visuals.skin,
     orientation: sample.layout?.orientation ?? visuals.orientation,
     range: sample.layout?.range ?? visuals.range,
     sizing: selectedSizing?.mode === 'container'
@@ -85,10 +94,11 @@ function updateCode(): void {
   copyStatus.textContent = '';
   const json = (value: unknown) => JSON.stringify(value, null, 2);
   if (find<HTMLSelectElement>('#example-api').value === 'static') {
+    const render = options.skin === 'ivory' ? 'await PianoKeyboard.renderToSVGAsync' : 'PianoKeyboard.renderToSVG';
     code.value = `import { PianoKeyboard } from '@pianorealm/keyboard';
 
 // Use a distinct idPrefix for each inline copy.
-const svg = PianoKeyboard.renderToSVG(${json(staticOptions(0, 'keyboard-example'))});`;
+const svg = ${render}(${json(staticOptions(0, 'keyboard-example'))});`;
   } else {
     code.value = `import { PianoKeyboard } from '@pianorealm/keyboard';
 
@@ -97,7 +107,7 @@ const container = document.getElementById('piano');
 const options = ${json(options)};
 const keyboard = new PianoKeyboard({ ...options, container });
 keyboard.setPressedKeys(${json(pressedKeys)});
-// Call keyboard.destroy() when removing the host.`;
+${options.skin === 'ivory' ? 'await keyboard.whenReady();\n' : ''}// Call keyboard.destroy() when removing the host.`;
   }
 }
 
@@ -111,6 +121,14 @@ function optionalNumber(input: HTMLInputElement): number | undefined {
 }
 
 function apply(): void {
+  const ivory = skinPicker.value === 'ivory';
+  for (const name of ['octaves', 'partial']) {
+    const option = rangePicker.querySelector<HTMLOptionElement>(`[value="${name}"]`)!;
+    option.disabled = ivory;
+    if (ivory && option.selected) rangePicker.value = 'ivoryOctave';
+  }
+  if (ivory) orientationPicker.value = 'horizontal';
+  orientationPicker.disabled = ivory;
   const mode = sizing.value as NonNullable<SizingOptions['mode']>;
   width.disabled = height.disabled = mode !== 'fixed';
   const sharedColor = pressedColorMode.value === 'shared';
@@ -131,14 +149,14 @@ function apply(): void {
   try {
     const annotations = checked('#show-annotations');
     const next: typeof options = {
-      range: ranges[find<HTMLSelectElement>('#range').value as keyof typeof ranges],
-      orientation: find<HTMLSelectElement>('#orientation').value as Orientation,
+      range: ranges[rangePicker.value as keyof typeof ranges],
+      orientation: orientationPicker.value as Orientation,
       sizing: {
         mode,
         width: mode === 'fixed' ? optionalNumber(width) : undefined,
         height: mode === 'fixed' ? optionalNumber(height) : undefined,
       },
-      skin: find<HTMLSelectElement>('#skin').value as BuiltInSkin,
+      skin: skinPicker.value as BuiltInSkin,
       appearance: {
         background: checked('#transparent-background') ? 'transparent' : undefined,
         strokeWidth: checked('#hide-borders') ? 0 : undefined,
@@ -160,13 +178,22 @@ function apply(): void {
     preview.dataset.sizing = mode;
     preview.dataset.orientation = next.orientation;
     for (const [index, keyboard] of keyboards.entries()) {
-      keyboard.setOptions({ ...next, ...samples[index].layout });
+      keyboard.setOptions({ ...next, ...samples[index].layout, skin: index > 0 && ivory ? 'realistic' : next.skin });
       keyboard.setPressedKeys(selection);
     }
+    for (const sample of samples.slice(1)) find(`#${sample.name}`).hidden = ivory;
+    find('.samples').toggleAttribute('data-ivory', ivory);
     options = next;
     pressedKeys = keyboards[0].getPressedKeys();
     error.textContent = '';
     updateCode();
+    const request = ++previewRequest;
+    ivoryStatus.textContent = ivory && !preview.querySelector('canvas') ? 'Loading Ivory artwork…' : '';
+    if (ivory) void keyboards[0].whenReady().then(() => {
+      if (request === previewRequest) ivoryStatus.textContent = '';
+    }, problem => {
+      if (request === previewRequest) ivoryStatus.textContent = problem instanceof Error ? problem.message : String(problem);
+    });
   } catch (problem) {
     error.textContent = problem instanceof Error ? problem.message : String(problem);
   }
@@ -177,6 +204,16 @@ form.addEventListener('submit', event => {
   apply();
 });
 form.addEventListener('change', apply);
+preview.addEventListener('click', event => {
+  if (options.skin !== 'ivory') return;
+  const note = keyboards[0].getNoteAtPoint(event.clientX, event.clientY);
+  if (note === null) return;
+  const selection = keyboards[0].getPressedKeys();
+  keyboards[0].setPressedKeys(selection.includes(note) ? selection.filter(key => key !== note) : [...selection, note]);
+  pressedKeys = keyboards[0].getPressedKeys();
+  notes.value = pressedKeys.join(', ');
+  updateCode();
+});
 for (const picker of [pressedColor, pressedWhite, pressedBlack]) picker.addEventListener('input', apply);
 for (const [id, chord] of [
   ['highlight-chord', 'C4, E4, G4'],
@@ -190,16 +227,21 @@ for (const [id, chord] of [
 }
 
 for (const [index, { name }] of samples.entries()) {
-  find(`#${name} button`).addEventListener('click', () => {
-    const xml = PianoKeyboard.renderToSVG(staticOptions(index, `keyboard-${exportNamespace}-${++exportIndex}`));
-    const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `keyboard-${name}.svg`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  find(`#${name} button`).addEventListener('click', async () => {
+    try {
+      const config = staticOptions(index, `keyboard-${exportNamespace}-${++exportIndex}`);
+      const xml = config.skin === 'ivory' ? await PianoKeyboard.renderToSVGAsync(config) : PianoKeyboard.renderToSVG(config);
+      const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `keyboard-${name}.svg`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (problem) {
+      error.textContent = problem instanceof Error ? problem.message : String(problem);
+    }
   });
 }
 

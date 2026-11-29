@@ -1,5 +1,5 @@
-import { ivoryAnimatedNotes, ivoryBlackKeys as blackKeys, ivoryWhiteKeys as whiteKeys, ivoryHeight as height, ivoryLastFrame as lastFrame, ivoryPatches, ivoryRanges, ivoryWidth } from '../src/scene/ivory-study.js';
-import type { IvoryRange } from '../src/scene/ivory-study.js';
+import { ivoryAnimatedNotes, ivoryBlackKeys as blackKeys, ivoryWhiteKeys as whiteKeys, ivoryHeight as height, ivoryLastFrame as lastFrame, ivoryPatches, ivoryRanges, ivoryWidth } from '../scene/ivory-study.js';
+import type { IvoryRange } from '../scene/ivory-study.js';
 
 // Top-down tile sizes and source coordinates come from Ivory's octave manifest.
 const columns = 7;
@@ -24,12 +24,14 @@ function context(canvas: HTMLCanvasElement, w: number, h: number, options?: Canv
   return ctx;
 }
 
-async function loadImage(files: ReadonlyMap<string, File>, name: string, w: number, h: number): Promise<HTMLImageElement> {
-  const file = files.get(name);
-  if (!file) throw new Error(`Missing ${name}. Choose the Ivory piano_full folder.`);
-  const url = URL.createObjectURL(file);
+type ReadIvoryAsset = (name: string) => Blob | Promise<Blob>;
+
+async function loadImage(
+  document: Document, readAsset: ReadIvoryAsset, name: string, w: number, h: number,
+): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(await readAsset(name));
   try {
-    const image = new Image();
+    const image = document.createElement('img');
     image.src = url;
     await image.decode();
     if (image.naturalWidth !== w || image.naturalHeight !== h) {
@@ -42,7 +44,7 @@ async function loadImage(files: ReadonlyMap<string, File>, name: string, w: numb
 }
 
 function buildHitMap(
-  keys: readonly Key[], width: number, origin: number,
+  document: Document, keys: readonly Key[], width: number, origin: number,
   drawMask: (ctx: CanvasRenderingContext2D, key: Key) => void,
 ) {
   const notes = new Uint8Array(width * height);
@@ -64,9 +66,8 @@ function buildHitMap(
   };
 }
 
-export async function loadIvoryArtwork(selection: FileList, rangeName: IvoryRange) {
+export async function loadIvoryArtwork(document: Document, rangeName: IvoryRange, readAsset: ReadIvoryAsset) {
   const { from, to, width, origin } = ivoryRanges[rangeName];
-  const files = new Map(Array.from(selection, file => [file.name, file]));
   const playable = (key: Key) => key.note >= from && key.note <= to;
   const visibleWhites = whiteKeys.filter(key => key.x >= origin && key.x < origin + width);
   const keys = [...visibleWhites, ...blackKeys].filter(playable);
@@ -104,11 +105,11 @@ export async function loadIvoryArtwork(selection: FileList, rangeName: IvoryRang
   async function loadTiles(templates: readonly Key[], kind: 'atlas' | 'cavity') {
     const unique = [...new Map(templates.map(key => [key.source, key])).values()];
     return new Map(await Promise.all(unique.map(async key => [key.source,
-      await loadImage(files, `${key.source}-${kind}.png`, key.width * (kind === 'atlas' ? columns : 1),
+      await loadImage(document, readAsset, `${key.source}-${kind}.png`, key.width * (kind === 'atlas' ? columns : 1),
         key.height * (kind === 'atlas' ? rows : 1))] as const)));
   }
   const [base, atlases, cavities] = await Promise.all([
-    loadImage(files, 'octave.png', ivoryWidth, height),
+    loadImage(document, readAsset, 'octave.png', ivoryWidth, height),
     loadTiles(keys.flatMap(key => parts(key).map(({ source }) => source)), 'atlas'),
     loadTiles(movingKeys.flatMap(key => parts(key).map(({ source }) => source)), 'cavity'),
   ]);
@@ -144,7 +145,7 @@ export async function loadIvoryArtwork(selection: FileList, rangeName: IvoryRang
       ctx.drawImage(image, sourceX + sx, sourceY + top, sw, rowCount, x + offset, y + top, w, rowCount);
     }
   }
-  const noteAtPixel = buildHitMap(keys, width, origin, (ctx, key) => drawParts(ctx, key, 'atlas', 0, 0));
+  const noteAtPixel = buildHitMap(document, keys, width, origin, (ctx, key) => drawParts(ctx, key, 'atlas', 0, 0));
   // The contact gradients end above the bottom of the caps. The rest of the white can draw directly.
   const capEnd = Math.max(...visibleBlacks.map(key => key.y + key.height));
   const shadedHeight = rangeName === 'full' ? capEnd - f.y : f.height;
@@ -370,5 +371,11 @@ export async function loadIvoryArtwork(selection: FileList, rangeName: IvoryRang
     }
     return native.canvas;
   };
-  return { composite, noteAtPixel, width };
+  return {
+    composite, noteAtPixel, width,
+    dispose() {
+      for (const frames of atlasFrames.values()) for (const frame of frames) frame.close();
+      atlasFrames.clear();
+    },
+  };
 }

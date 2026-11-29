@@ -197,6 +197,8 @@ Support an additional **high-contrast accessibility skin** or equivalent documen
 
 The **Realistic** skin adds warm polished keytops, raised charcoal keys, and restrained bevels and contact shadows to mounted and static SVG. [Realistic skin prompt](prompts/01-implementation/photorealistic-piano-skin.md)
 
+The built-in **Ivory** skin uses bundled neutral artwork and native proportions for supported horizontal Top-down ranges. Its mounted point query follows the resting photographs. It retains the shared MIDI identities, note state, and annotation semantics and uses browser preparation for a self-contained SVG export. [Built-in Ivory ADR](docs/decisions/0009-bundled-ivory-skin.md)
+
 Customize key dimensions through the sizing options in §11. Skin tokens control appearance only. Allow appearance overrides for background, white/black colors, borders, radii, shadows, gradients, labels, active state, indicators, and animation. Establish a documented custom-skin registration API. Skins preserve note identities and event semantics.
 
 Keep CSS scoped to the component; avoid global selectors, host resets, global ID collisions and unqualified names. Support transparent, inherited or explicit backgrounds and light/dark host contexts.

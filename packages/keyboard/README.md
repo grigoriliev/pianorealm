@@ -64,7 +64,7 @@ const options: StaticKeyboardOptions = {
 const svg = PianoKeyboard.renderToSVG(options);
 ```
 
-`renderToSVG(options?)` works in Node without a DOM and in modern browsers. It takes the normal range, notation, orientation, key dimensions, appearance, labels, highlights, indicators and overlays. Use a built-in skin and inline `appearance` tokens to customize static paint. The static options describe final state and accept only fixed sizing. Each omitted viewport axis uses the oriented intrinsic dimension. With no options the result is a horizontal Minimal keyboard spanning A0–C8. The mounted and static APIs share note normalization and validation. Pressed notes may use MIDI integers or note names, and only visible notes are drawn. Invalid options throw without modifying the input.
+`renderToSVG(options?)` works in Node without a DOM and in modern browsers. It takes the normal range, notation, orientation, key dimensions, appearance, labels, highlights, indicators and overlays. Use a built-in vector skin and inline `appearance` tokens to customize static paint. Ivory uses browser-side `renderToSVGAsync()`. The static options describe final state and accept only fixed sizing. Each omitted viewport axis uses the oriented intrinsic dimension. With no options the result is a horizontal Minimal keyboard spanning A0–C8. The mounted and static APIs share note normalization and validation. Pressed notes may use MIDI integers or note names, and only visible notes are drawn. Invalid options throw without modifying the input. [Ivory SVG export](#ivory)
 
 The SVG includes an XML namespace, dimensions, a `viewBox`, an accessible image name, and any gradients, shadows or clips it uses. It needs no runtime JavaScript, stylesheets, or remote assets. Add accompanying text where the selection or annotations carry meaning, or supply equivalent alt text when using an image element. Mounted and static output share the same final-state scene. Parity tests normalize definition prefixes and ignore the XML namespace declaration and mount-only motion scope.
 
@@ -101,6 +101,8 @@ npm run dev:demo
 Open [the playground](http://127.0.0.1:5173/demo/) or use the port Vite prints. **Preview layout** changes the first diagram. The vertical C3–C5 and full A0–C8 diagrams show the same appearance and pressed selection at fixed intrinsic sizes. Scroll within a preview when its drawing exceeds the card width.
 
 The playground links to a [Realistic Front perspective comparison](http://127.0.0.1:5173/demo/front-perspective.html). Its C4–B4 controls press and release notes in both views. Click a key in the front view to try projected hit testing. **Download SVG** exports the current selection's settled state.
+
+Choose **Ivory** in the playground’s **Skin** menu to try the bundled artwork. The range picker offers A0–C8, C4–B4, C4–B5, and D♯4–F♯4 for the horizontal preview. Click the photographed keys or enter note names to try chords. **Download SVG** saves the settled selection with its annotations. [Ivory skin API](#ivory)
 
 The [local Ivory Top-down texture study](http://127.0.0.1:5173/demo/ivory-octave.html) loads artwork and resting hit masks from the local `demo/ivory-piano-face/piano_full` folder. Choose that folder, then select the full A0–C8 range, C4–B4, C4–B5, E4–F♯4, or D♯4–F♯4. Every note animates in the 88-key, one-octave, two-octave, and D♯4–F♯4 ranges. E4 and F♯4 animate in the shorter fixture. Context keys alongside black endpoints return no hit. Click keys or use the buttons to build chords. Enable **Labels and overlays** to draw note labels and markers above the Canvas. **Download textured SVG** encodes the selected chord's settled image on demand and embeds it with any enabled annotations for offline use. With local Ivory assets and Google Chrome installed, run `node tests/artifacts/chrome-ivory-octave.mjs` from the package directory.
 
@@ -184,6 +186,7 @@ Choose a built-in at construction or call `piano.setSkin(name)` after mounting. 
 | `minimal` (default) | Flat ivory and dark keys with blue pressed fill |
 | `classic` | Ivory and dark gradients, rounded edges, a shadow, and brown pressed fill |
 | `realistic` | Warm polished keytops, charcoal black keys with edge reflections and front bevels, and deep blue pressed fill |
+| `ivory` | Bundled photographic keytops, animated travel and photographed hit regions |
 | `modern` | Cool tones, restrained rounding and shadows, and a 150 ms transition |
 | `neon` | Dark violet host and vivid magenta pressed fill |
 | `dark` | Slate gray keys on a dark background with teal pressed fill |
@@ -230,6 +233,27 @@ piano.setOptions({ appearance: { pressedWhite: '#b24030', pressedBlack: '#307050
 Gradient and shadow definitions travel with the SVG and use instance-specific IDs. Static diagrams select a built-in skin and apply inline appearance options. [Generate static SVG](#generate-static-svg)
 
 Realistic uses depth gradients for the keytops, a translucent reflection across the width of each key, and a shaded front face. The front face compresses on press and expands on release to suggest key travel. These details follow the depth axis in either layout and stay visible over the default pressed color. An explicit `white` or `black` paint replaces that key type's material finish. An explicit pressed color replaces the finish on the keys showing that color. The lighting scales with the key bounds. Fine bevels and labels can become hard to see when a full keyboard is fitted to a narrow viewport. Set `appearance: { blackKeyShadow: 0 }` to use the gradient and bevel finish without the SVG filter.
+
+### Ivory
+
+Ivory supports horizontal Top-down in A0–C8, C4–B4, C4–B5, and D♯4–F♯4. It uses the photograph’s intrinsic key dimensions and honors viewport sizing. Key colors and bevels come from the neutral artwork. Pressed indicators, labels, highlights and overlays use the shared SVG scene.
+
+```ts
+const range = { from: 'C4', to: 'B4' };
+const piano = new PianoKeyboard({ container, skin: 'ivory', range });
+piano.setPressedKeys(['E4', 'F#4']);
+await piano.whenReady();
+
+const svg = await PianoKeyboard.renderToSVGAsync({
+  skin: 'ivory', range, pressedKeys: piano.getPressedKeys(),
+});
+```
+
+`whenReady()` resolves for the selected artwork request and rejects if it fails. Call it after selecting Ivory or changing its range. Switching away and back retries a failed request. Hits become available when the artwork is ready, and valid held notes survive a skin or range switch. Motion uses Ivory’s reference timings and honors disabled and reduced motion. To change the view or orientation to one that Ivory does not support, select a compatible skin in the same `setOptions()` call.
+
+`renderToSVGAsync()` prepares the settled Ivory image in a browser. The returned SVG embeds the image and opens offline. `renderToSVG()` remains synchronous for vector skins. When copying the ESM distribution, include its adjacent PNG files. Each classic script already embeds the artwork and can load it offline. [Bundling ADR](docs/decisions/0009-bundled-ivory-skin.md)
+
+For a Vite development app that imports the installed package, add `@pianorealm/keyboard` to `optimizeDeps.exclude`. This keeps the module and its relative PNG URLs together when the dev server serves Ivory.
 
 ### Front perspective
 
@@ -364,7 +388,7 @@ The constructor accepts `onCallbackError(error)` for listener and extension clea
 
 `piano.getNoteAtPoint(clientX, clientY): number | null` takes viewport CSS pixels, with `(0, 0)` at the top-left of the viewport. These are the same coordinates as a browser event's `clientX` and `clientY`. The query maps through the current SVG screen transform in either sizing mode and orientation. Pass the coordinates directly, including under scrolling, CSS transforms and high-DPI displays.
 
-Black keys win wherever their rectangles overlap white keys. Bounds include the top and left edges and exclude the bottom and right edges. Gaps, letterboxing, points outside the keys and unavailable or singular transforms return `null`. Overlays, corner radii, and unrelated host occlusion or clipping leave the geometric hit regions unchanged. Nonnumeric inputs throw `TypeError` and non-finite numbers throw `RangeError`.
+For vector skins, black keys win wherever their rectangles overlap white keys. Bounds include the top and left edges and exclude the bottom and right edges. Ivory uses the photographed resting masks with black-key precedence. Gaps, letterboxing, points outside the keys and unavailable or singular transforms return `null`. Overlays, corner radii, and unrelated host occlusion or clipping leave the hit regions unchanged. Nonnumeric inputs throw `TypeError` and non-finite numbers throw `RangeError`.
 
 **Conceptual composition.** An application or future interaction adapter can take client coordinates from a gesture it owns and query the keyboard. If the query yields a note, the application can choose to mark it visually pressed. The application separately decides whether to invoke any MIDI or audio APIs.
 

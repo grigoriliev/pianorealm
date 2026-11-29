@@ -4,11 +4,14 @@ import type { ConfigOptions, KeyboardView, Orientation } from '../config/normali
 import { findNoteAtPoint, validatePoint } from '../geometry/hit-testing.js';
 import { calculateLayout } from '../geometry/layout.js';
 import { validateRecord } from '../internal/validate-record.js';
+import { loadIvoryArtwork } from '../ivory/artwork.js';
+import { readBundledIvoryAsset } from '../ivory/bundled-assets.js';
+import { captureIvorySnapshot } from '../ivory/snapshot.js';
 import { normalizeNote } from '../notes/notation.js';
 import type { NoteInput } from '../notes/notation.js';
 import { buildScene } from '../scene/build-scene.js';
-import { getIvoryArtwork } from '../scene/ivory-study.js';
-import type { IvoryArtwork } from '../scene/ivory-study.js';
+import { bundledIvoryRange, getIvoryArtwork, ivoryDimensions } from '../scene/ivory-study.js';
+import type { IvoryArtwork, IvoryRange } from '../scene/ivory-study.js';
 import { findSkin, normalizeAppearance } from '../skins/appearance.js';
 import type { AppearanceOptions, BuiltInSkin } from '../skins/appearance.js';
 import { PressedKeys } from '../state/pressed-keys.js';
@@ -49,7 +52,7 @@ const STATIC_FIELDS = [...CONFIG_FIELDS.filter(field => field !== 'animation'), 
 const STATIC_DEFAULTS = normalizeConfig({ sizing: { mode: 'fixed' } });
 
 function layoutFor(config: ReturnType<typeof normalizeConfig>) {
-  return calculateLayout(config.range, config.orientation, config.sizing);
+  return calculateLayout(config.range, config.orientation, config.skin === 'ivory' ? ivoryDimensions : config.sizing);
 }
 
 function normalizePressedKeys(keys: readonly NoteInput[], notation: ReturnType<typeof normalizeConfig>['notation']): Set<number> {
@@ -62,6 +65,28 @@ function normalizePressedKeys(keys: readonly NoteInput[], notation: ReturnType<t
   return notes;
 }
 
+function staticState(options: StaticKeyboardOptions) {
+  validateRecord(options, STATIC_FIELDS, 'static keyboard options');
+  const { pressedKeys = [], idPrefix, ...configOptions } = options;
+  // Omission keeps the static defaults. The shared reset uses the mounted defaults.
+  if (configOptions.sizing === undefined) delete configOptions.sizing;
+  const config = normalizeConfig(configOptions, STATIC_DEFAULTS);
+  if (config.sizing.mode !== 'fixed') throw new TypeError('Static SVG requires fixed sizing');
+  const pressed = normalizePressedKeys(pressedKeys, config.notation);
+  return { config, pressed, idPrefix };
+}
+
+function serializeStatic({ config, pressed, idPrefix }: ReturnType<typeof staticState>, artwork?: IvoryArtwork): string {
+  const scene = buildScene(config, layoutFor(config), config.appearance, pressed, artwork);
+  return serializeScene(scene, fixedViewport(scene, config.sizing), idPrefix);
+}
+
+interface BundledIvory {
+  readonly range: IvoryRange;
+  readonly ready: Promise<void>;
+  readonly artwork?: IvoryArtwork & { dispose(): void };
+}
+
 /** A display-only piano keyboard mounted in a caller-provided HTML element. */
 export class PianoKeyboard {
   #config: ReturnType<typeof normalizeConfig>;
@@ -70,21 +95,33 @@ export class PianoKeyboard {
   readonly #skins = new Map<string, AppearanceOptions>();
   readonly #pressed = new PressedKeys();
   readonly #ivory: IvoryArtwork | undefined;
+  #bundledIvory: BundledIvory | undefined;
   readonly #events: KeyboardEvents;
   readonly #extensionDisposers = new Set<() => void>();
 
   /** Render the final visual state to standalone SVG without mounting a keyboard. */
   static renderToSVG(options: StaticKeyboardOptions = {}): string {
-    validateRecord(options, STATIC_FIELDS, 'static keyboard options');
-    const { pressedKeys = [], idPrefix, ...configOptions } = options;
-    // Omission keeps the static defaults. The shared reset uses the mounted defaults.
-    if (configOptions.sizing === undefined) delete configOptions.sizing;
-    const config = normalizeConfig(configOptions, STATIC_DEFAULTS);
-    if (config.sizing.mode !== 'fixed') throw new TypeError('Static SVG requires fixed sizing');
-    const pressed = normalizePressedKeys(pressedKeys, config.notation);
-    const layout = layoutFor(config);
-    const scene = buildScene(config, layout, config.appearance, pressed, getIvoryArtwork(options));
-    return serializeScene(scene, fixedViewport(scene, config.sizing), idPrefix);
+    const state = staticState(options);
+    const artwork = getIvoryArtwork(options);
+    if (state.config.skin === 'ivory' && !artwork?.snapshot) {
+      throw new TypeError('The Ivory skin requires PianoKeyboard.renderToSVGAsync() in a browser');
+    }
+    return serializeStatic(state, artwork);
+  }
+
+  /** Render standalone SVG, preparing the bundled Ivory texture in a browser when needed. */
+  static async renderToSVGAsync(options: StaticKeyboardOptions = {}): Promise<string> {
+    const state = staticState(options);
+    if (state.config.skin !== 'ivory') return serializeStatic(state, getIvoryArtwork(options));
+    if (typeof document === 'undefined') throw new Error('Ivory SVG rendering requires a browser with Canvas');
+    const range = bundledIvoryRange(state.config.range);
+    const artwork = await loadIvoryArtwork(document, range, readBundledIvoryAsset);
+    try {
+      const snapshot = await captureIvorySnapshot(range, state.pressed, artwork.composite);
+      return serializeStatic(state, { range, snapshot });
+    } finally {
+      artwork.dispose();
+    }
   }
 
   constructor(options: KeyboardOptions) {
@@ -101,6 +138,13 @@ export class PianoKeyboard {
     this.#ivory = getIvoryArtwork(options);
     const scene = buildScene(this.#config, this.#layout, this.#config.appearance, this.#pressed, this.#ivory);
     this.#mount = new MountedSvg(container, scene, this.#config.sizing, this.#config.animation, () => this.resize());
+    this.#loadBundledIvory();
+  }
+
+  /** Wait for the currently selected skin and range to be ready. */
+  whenReady(): Promise<void> {
+    this.#requireMount();
+    return this.#bundledIvory?.ready ?? Promise.resolve();
   }
 
   /** Subscribe to a visualization event and return an idempotent unsubscribe function. */
@@ -137,6 +181,7 @@ export class PianoKeyboard {
     validatePoint(clientX, clientY);
     const ivoryHitTest = mount.ivoryHitTest;
     if (ivoryHitTest) return ivoryHitTest(clientX, clientY);
+    if (this.#config.skin === 'ivory') return null;
     const point = mount.toLayoutPoint(clientX, clientY);
     return point ? findNoteAtPoint(this.#layout, point.x, point.y, this.#config.view === 'front-perspective') : null;
   }
@@ -246,6 +291,8 @@ export class PianoKeyboard {
     this.#config = normalizeConfig();
     for (const remove of [...this.#extensionDisposers].reverse()) remove();
     this.#events.invoke(() => mount.destroy());
+    this.#bundledIvory?.artwork?.dispose();
+    this.#bundledIvory = undefined;
     try {
       this.#events.emit('destroyed', undefined, listeners);
     } finally {
@@ -272,7 +319,8 @@ export class PianoKeyboard {
     const oldSizing = previous.sizing;
     const changesRange = range.from !== previous.range.from || range.to !== previous.range.to;
     const changesOrientation = orientation !== previous.orientation;
-    const changesLayout = changesRange || changesOrientation || sizing.whiteKeyWidth !== oldSizing.whiteKeyWidth
+    const switchesIvory = (config.skin === 'ivory') !== (previous.skin === 'ivory');
+    const changesLayout = switchesIvory || changesRange || changesOrientation || sizing.whiteKeyWidth !== oldSizing.whiteKeyWidth
       || sizing.whiteKeyHeight !== oldSizing.whiteKeyHeight || sizing.blackKeyWidth !== oldSizing.blackKeyWidth
       || sizing.blackKeyHeight !== oldSizing.blackKeyHeight;
     const changesViewport = sizing.mode !== oldSizing.mode || sizing.width !== oldSizing.width
@@ -283,8 +331,10 @@ export class PianoKeyboard {
       || config.accessibility !== previous.accessibility || config.pressedMode !== previous.pressedMode || config.indicator !== previous.indicator
       || config.labels !== previous.labels || config.highlights !== previous.highlights || config.overlays !== previous.overlays;
     const layout = changesLayout ? layoutFor(config) : this.#layout;
+    const oldIvory = this.#bundledIvory;
+    const artwork = config.skin === 'ivory' && !changesRange ? oldIvory?.artwork : this.#ivory;
     const scene = changesDrawing || changesPresentation
-      ? buildScene(config, layout, appearance, this.#pressed, this.#ivory) : undefined;
+      ? buildScene(config, layout, appearance, this.#pressed, artwork) : undefined;
     if (changesDrawing || changesViewport) mount.updateSizing(sizing, changesDrawing ? scene : undefined);
     if (!changesDrawing && scene) mount.restyle(scene);
     if (config.animation !== previous.animation) {
@@ -292,10 +342,41 @@ export class PianoKeyboard {
     }
     this.#layout = layout;
     this.#config = config;
+    this.#loadBundledIvory();
     if (changesRange) this.#events.emit('rangeChanged', range);
     if (changesOrientation) this.#events.emit('orientationChanged', orientation);
     if (config.skin !== previous.skin) this.#events.emit('skinChanged', config.skin);
     this.#emitResize(previousViewport, mount.viewport);
+  }
+
+  #loadBundledIvory(): void {
+    const range = this.#config.skin === 'ivory' ? bundledIvoryRange(this.#config.range) : undefined;
+    if (range === this.#bundledIvory?.range) return;
+    this.#bundledIvory?.artwork?.dispose();
+    this.#bundledIvory = undefined;
+    if (!range) return;
+    const mount = this.#requireMount();
+    const ready = loadIvoryArtwork(mount.ownerDocument, range, readBundledIvoryAsset).then(artwork => {
+      if (this.#mount !== mount || this.#bundledIvory?.ready !== ready) {
+        artwork.dispose();
+        return;
+      }
+      try {
+        const config = this.#config;
+        const loaded = { range, live: artwork, dispose: artwork.dispose };
+        const scene = buildScene(config, this.#layout, config.appearance, this.#pressed, loaded);
+        const viewport = mount.viewport;
+        mount.updateSizing(config.sizing, scene);
+        this.#bundledIvory = { range, ready, artwork: loaded };
+        this.#emitResize(viewport, mount.viewport);
+      } catch (error) {
+        artwork.dispose();
+        throw error;
+      }
+    });
+    this.#bundledIvory = { range, ready };
+    // Observe background failures even when a caller leaves readiness unobserved.
+    void ready.catch(() => {});
   }
 
   #requireMutableMount(): MountedSvg {

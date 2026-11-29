@@ -15,7 +15,7 @@ Read what is needed for the task, especially:
 
 Confirm the current phase before writing code. **Phase 0 is planning and decisions only:** review contracts, propose/record ADRs, and update planning documents, but do not implement library functionality until the phase gate is satisfied.
 
-Load the Ivory study skill for tasks that change, debug, review, or verify the local Ivory Top-down implementation, its artwork or hit masks, offline SVG, or its parity fixtures and benchmarks. Include it for Realistic or Front perspective work when the task explicitly compares against Ivory. [Ivory study skill](skills/ivory-study/SKILL.md)
+Load the Ivory study skill for tasks that change, debug, review, or verify the built-in Ivory skin, the local Top-down study, its artwork or hit masks, offline SVG, or its parity fixtures and benchmarks. Include it for Realistic or Front perspective work when the task explicitly compares against Ivory. [Ivory study skill](skills/ivory-study/SKILL.md)
 
 ## Package responsibility
 

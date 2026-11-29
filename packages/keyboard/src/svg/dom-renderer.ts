@@ -64,6 +64,11 @@ function faceProjection(key: SceneKey, projection?: FrontProjection) {
     : undefined;
 }
 
+function useCanvasPaint(node: SVGElement | undefined, enabled: boolean): void {
+  if (enabled) node?.style.setProperty('display', 'none');
+  else if (node?.style.display === 'none') node.style.removeProperty('display');
+}
+
 interface DecorationNodes {
   readonly group: SVGElement;
   readonly keys: Map<number, { element: SVGElement; node: SvgNode }>;
@@ -76,6 +81,8 @@ export function buildSvg(document: Document, scene: KeyboardScene, prefix: strin
   const defs = buildDefs(document, scene, prefix);
   if (defs) root.appendChild(defs);
   const background = materialize(document, describeBackground(scene));
+  const hasCanvas = Boolean(scene.ivory?.artwork.live);
+  if (hasCanvas) useCanvasPaint(background, true);
   root.appendChild(background);
 
   const keys = new Map<number, KeyNodes>();
@@ -85,6 +92,11 @@ export function buildSvg(document: Document, scene: KeyboardScene, prefix: strin
     root.appendChild(body);
     const edge = updateKeyLayer(undefined, describeKeyEdge(key, prefix, projection), body);
     const frontFace = updateKeyLayer(undefined, describeKeyFrontFace(key, prefix, projection), edge ?? body);
+    if (hasCanvas) {
+      useCanvasPaint(body, true);
+      useCanvasPaint(edge, true);
+      useCanvasPaint(frontFace, true);
+    }
     const descriptor = describeIndicator(key, prefix, projection);
     const indicator = materialize(document, descriptor);
     keys.set(key.note, {
@@ -190,12 +202,20 @@ export function updateSvg(
     setAttribute(drawing.background, 'fill', scene.background);
   }
   updateAccessibility(drawing.root, scene, prefix);
+  const hasCanvas = Boolean(scene.ivory?.artwork.live);
+  const usesCanvas = hasCanvas || Boolean(drawing.ivory?.artwork.live);
+  if (usesCanvas) useCanvasPaint(drawing.background, hasCanvas);
   for (const key of scene.keys) {
     const nodes = drawing.keys.get(key.note)!;
     applyAttributes(nodes.body, geometryChanged || projection
       ? describeKeyBody(key, prefix, projection).attributes : keyStyleAttributes(key, prefix));
     nodes.edge = updateKeyLayer(nodes.edge, describeKeyEdge(key, prefix, projection), nodes.body);
     nodes.frontFace = updateKeyLayer(nodes.frontFace, describeKeyFrontFace(key, prefix, projection), nodes.edge ?? nodes.body);
+    if (usesCanvas) {
+      useCanvasPaint(nodes.body, hasCanvas);
+      useCanvasPaint(nodes.edge, hasCanvas);
+      useCanvasPaint(nodes.frontFace, hasCanvas);
+    }
     nodes.pressedFaceTransform = key.frontFace?.pressedTransform;
     nodes.projectFace = faceProjection(key, projection);
     const indicator = describeIndicator(key, prefix, projection);
