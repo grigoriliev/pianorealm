@@ -1,6 +1,6 @@
 type SvgElementName =
   | 'desc' | 'defs' | 'linearGradient' | 'stop' | 'filter' | 'feDropShadow' | 'clipPath'
-  | 'g' | 'rect' | 'circle' | 'polygon' | 'text';
+  | 'g' | 'rect' | 'circle' | 'polygon' | 'text' | 'image';
 
 export type SvgAttributes = Readonly<Record<string, string | number>>;
 

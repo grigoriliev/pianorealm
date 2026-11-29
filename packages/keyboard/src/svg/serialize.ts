@@ -3,6 +3,7 @@ import type { DecorationLayer } from '../scene/key-decorations.js';
 import type { SvgNode } from './node.js';
 import { describeDefinitions } from './definitions.js';
 import { staticPrefix } from './identifiers.js';
+import { describeIvoryTexture } from './ivory-texture.js';
 import type { KeyboardScene } from '../scene/build-scene.js';
 import {
   accessibilityAttributes, describeAccessibility, describeBackground, describeDecorationLayer, describeIndicator,
@@ -53,5 +54,6 @@ export function serializeScene(scene: KeyboardScene, viewport: Viewport = scene,
     return node ? serializeNode(node) : '';
   };
   const indicators = scene.keys.map(key => serializeNode(describeIndicator(key, prefix, projection))).join('');
-  return `<svg${serializeAttributes(root)}>${description ? serializeNode(description) : ''}${defs}${background}${keys}${layer('highlights')}${layer('labels')}${indicators}${layer('overlays')}</svg>`;
+  const texture = scene.ivory ? serializeNode(describeIvoryTexture(scene.ivory)) : '';
+  return `<svg${serializeAttributes(root)}>${description ? serializeNode(description) : ''}${defs}${background}${keys}${texture}${layer('highlights')}${layer('labels')}${indicators}${layer('overlays')}</svg>`;
 }

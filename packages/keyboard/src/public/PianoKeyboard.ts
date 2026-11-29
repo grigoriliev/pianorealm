@@ -7,6 +7,8 @@ import { validateRecord } from '../internal/validate-record.js';
 import { normalizeNote } from '../notes/notation.js';
 import type { NoteInput } from '../notes/notation.js';
 import { buildScene } from '../scene/build-scene.js';
+import { getIvoryArtwork } from '../scene/ivory-study.js';
+import type { IvoryArtwork } from '../scene/ivory-study.js';
 import { findSkin, normalizeAppearance } from '../skins/appearance.js';
 import type { AppearanceOptions, BuiltInSkin } from '../skins/appearance.js';
 import { PressedKeys } from '../state/pressed-keys.js';
@@ -67,6 +69,7 @@ export class PianoKeyboard {
   #layout: ReturnType<typeof calculateLayout>;
   readonly #skins = new Map<string, AppearanceOptions>();
   readonly #pressed = new PressedKeys();
+  readonly #ivory: IvoryArtwork | undefined;
   readonly #events: KeyboardEvents;
   readonly #extensionDisposers = new Set<() => void>();
 
@@ -80,7 +83,7 @@ export class PianoKeyboard {
     if (config.sizing.mode !== 'fixed') throw new TypeError('Static SVG requires fixed sizing');
     const pressed = normalizePressedKeys(pressedKeys, config.notation);
     const layout = layoutFor(config);
-    const scene = buildScene(config, layout, config.appearance, pressed);
+    const scene = buildScene(config, layout, config.appearance, pressed, getIvoryArtwork(options));
     return serializeScene(scene, fixedViewport(scene, config.sizing), idPrefix);
   }
 
@@ -95,7 +98,8 @@ export class PianoKeyboard {
     this.#events = new KeyboardEvents(onCallbackError ?? (error => hostConsole.error(error)));
     this.#config = normalizeConfig(configOptions);
     this.#layout = layoutFor(this.#config);
-    const scene = buildScene(this.#config, this.#layout, this.#config.appearance, this.#pressed);
+    this.#ivory = getIvoryArtwork(options);
+    const scene = buildScene(this.#config, this.#layout, this.#config.appearance, this.#pressed, this.#ivory);
     this.#mount = new MountedSvg(container, scene, this.#config.sizing, this.#config.animation, () => this.resize());
   }
 
@@ -131,6 +135,8 @@ export class PianoKeyboard {
   getNoteAtPoint(clientX: number, clientY: number): number | null {
     const mount = this.#requireMount();
     validatePoint(clientX, clientY);
+    const ivoryHitTest = mount.ivoryHitTest;
+    if (ivoryHitTest) return ivoryHitTest(clientX, clientY);
     const point = mount.toLayoutPoint(clientX, clientY);
     return point ? findNoteAtPoint(this.#layout, point.x, point.y, this.#config.view === 'front-perspective') : null;
   }
@@ -271,12 +277,14 @@ export class PianoKeyboard {
       || sizing.blackKeyHeight !== oldSizing.blackKeyHeight;
     const changesViewport = sizing.mode !== oldSizing.mode || sizing.width !== oldSizing.width
       || sizing.height !== oldSizing.height;
-    const changesDrawing = changesLayout || config.view !== previous.view;
+    const changesDrawing = changesLayout || config.view !== previous.view
+      || (this.#ivory !== undefined && config.skin !== previous.skin);
     const changesPresentation = notation !== previous.notation || appearance !== previous.appearance
       || config.accessibility !== previous.accessibility || config.pressedMode !== previous.pressedMode || config.indicator !== previous.indicator
       || config.labels !== previous.labels || config.highlights !== previous.highlights || config.overlays !== previous.overlays;
     const layout = changesLayout ? layoutFor(config) : this.#layout;
-    const scene = changesDrawing || changesPresentation ? buildScene(config, layout, appearance, this.#pressed) : undefined;
+    const scene = changesDrawing || changesPresentation
+      ? buildScene(config, layout, appearance, this.#pressed, this.#ivory) : undefined;
     if (changesDrawing || changesViewport) mount.updateSizing(sizing, changesDrawing ? scene : undefined);
     if (!changesDrawing && scene) mount.restyle(scene);
     if (config.animation !== previous.animation) {

@@ -496,3 +496,11 @@ The [Phase 0 review](docs/PHASE_0_REVIEW.md) records the audit, architecture ske
 - [Layout, sizing and hit testing](docs/decisions/0002-layout-sizing-and-hit-testing.md)
 - [Scene, safe SVG and identifiers](docs/decisions/0003-scene-safe-svg-and-identifiers.md)
 - [Lifecycle, events and embedded hosts](docs/decisions/0004-lifecycle-events-and-embedded-hosts.md)
+
+## Local Ivory study decisions
+
+These records govern the local horizontal Top-down experiment. The public Realistic appearance, assets and supported hosts remain governed by the package contracts. The history and benchmark records document the evidence for the study’s choices and the work still open for production adoption. [Implementation history](docs/IVORY_IMPLEMENTATION_HISTORY.md) · [Performance history](docs/IVORY_PERFORMANCE.md)
+
+- [Native Canvas composition, mounted motion and SVG layers](docs/decisions/0006-ivory-top-down-presentation.md)
+- [Photographed hit masks and range endpoints](docs/decisions/0007-ivory-photographed-hit-testing.md)
+- [Settled on-demand offline SVG export](docs/decisions/0008-ivory-on-demand-offline-svg.md)

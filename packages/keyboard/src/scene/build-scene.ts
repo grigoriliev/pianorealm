@@ -9,6 +9,8 @@ import type { Bounds } from './key-decorations.js';
 import type { KeyKind } from '../notes/notation.js';
 
 import type { KeyGradient, ResolvedAppearance } from '../skins/appearance.js';
+import { ivoryAnimatedNotes, ivoryHeight, ivoryKeyBounds, ivoryRanges, ivoryWidth } from './ivory-study.js';
+import type { IvoryArtwork, IvoryScene } from './ivory-study.js';
 
 const gradientSlots = { white: 'white-gradient', black: 'black-gradient' } as const;
 const edgeSlots = { white: 'white-edge', black: 'black-edge' } as const;
@@ -42,6 +44,7 @@ export interface KeyboardScene {
   readonly width: number;
   readonly height: number;
   readonly projection?: FrontProjection;
+  readonly ivory?: IvoryScene;
   readonly label: string;
   readonly description: string | undefined;
   readonly decorative: boolean;
@@ -124,6 +127,7 @@ export function buildScene(
   layout: KeyboardLayout,
   appearance: ResolvedAppearance,
   pressed?: Pick<ReadonlySet<number>, 'has'>,
+  artwork?: IvoryArtwork,
 ): KeyboardScene {
   const { from, to } = config.range;
   const first = formatNote(from, config.notation);
@@ -131,6 +135,16 @@ export function buildScene(
   const notes = from === to ? first : `${first} to ${last}`;
   const horizontal = layout.orientation === 'horizontal';
   const projection = config.view === 'front-perspective' ? createFrontProjection(layout.width, layout.height) : undefined;
+  const materialRange = ivoryRanges[artwork?.range ?? 'octave'];
+  const { whiteKeyWidth, blackKeyWidth, blackKeyHeight } = config.sizing;
+  const ivory = artwork && pressed && config.skin === 'realistic' && horizontal && !projection
+    && from === materialRange.from && to === materialRange.to && layout.height === ivoryHeight
+    && whiteKeyWidth === ivoryWidth / 7 && blackKeyWidth === 116 && blackKeyHeight === 466
+    ? Object.freeze({ artwork, width: materialRange.width, pressed: Object.freeze(ivoryAnimatedNotes(artwork.range).map(note => pressed.has(note))) }) : undefined;
+  const visualKeys = ivory ? layout.keys.map(key => {
+    const bounds = ivoryKeyBounds.get(key.note);
+    return bounds ? { ...key, bounds: { ...bounds, x: bounds.x - materialRange.origin } } : key;
+  }) : layout.keys;
   const definitions: SceneDefinition[] = [];
   for (const kind of ['white', 'black'] as const) {
     const paint = appearance[kind];
@@ -154,8 +168,8 @@ export function buildScene(
     }));
   }
 
-  const neighbors = new Map(layout.keys.map(key => [key.note, key]));
-  const keys = layout.keys.map(key => Object.freeze({
+  const neighbors = new Map(visualKeys.map(key => [key.note, key]));
+  const keys = visualKeys.map(key => Object.freeze({
     ...key,
     ...keyPresentation(key.kind, appearance, pressed?.has(key.note) ?? false, config.pressedMode),
     stroke: appearance.boundary,
@@ -175,9 +189,10 @@ export function buildScene(
   }
 
   return Object.freeze({
-    width: layout.width,
+    width: ivory?.width ?? layout.width,
     height: projection?.height ?? layout.height,
     ...(projection && { projection }),
+    ...(ivory && { ivory }),
     label: config.accessibility.label ?? `${projection ? 'Front perspective' : horizontal ? 'Horizontal' : 'Vertical'} piano keyboard, ${notes}`,
     description: config.accessibility.description,
     decorative: config.accessibility.decorative ?? false,

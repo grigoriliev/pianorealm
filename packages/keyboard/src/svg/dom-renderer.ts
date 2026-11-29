@@ -94,7 +94,7 @@ export function buildSvg(document: Document, scene: KeyboardScene, prefix: strin
     });
   }
   for (const { indicator } of keys.values()) root.appendChild(indicator);
-  const drawing = { root, keys, background, defs, projection, definitions: scene.definitions, layers: new Map<DecorationLayer, DecorationNodes>() };
+  const drawing = { root, keys, background, defs, projection, ivory: scene.ivory, definitions: scene.definitions, layers: new Map<DecorationLayer, DecorationNodes>() };
   updateAccessibility(root, scene, prefix);
   updateDecorations(drawing, scene, prefix);
   return drawing;
@@ -211,6 +211,7 @@ export function updateSvg(
     }
     nodes.indicatorAttributes = indicator.attributes;
   }
+  drawing.ivory = scene.ivory;
   updateDecorations(drawing, scene, prefix);
 }
 

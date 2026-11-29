@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Realistic Top-down texture study</title>
+    <link rel="stylesheet" href="./demo.css">
+    <style>
+      main { max-width: 46rem; }
+      .sample svg { display: block; width: 100%; height: auto; }
+      .ivory-display { position: relative; }
+      .ivory-display canvas { display: block; width: 100%; height: auto; aspect-ratio: 1464 / 750; }
+      #octave { position: absolute; inset: 0; cursor: pointer; }
+      #octave:not([data-direct-svg]) svg > :is(rect, [data-key-front-face], [data-ivory-texture]) { opacity: 0; }
+      button[aria-pressed="true"] { background: #dce9f5; color: #153c61; }
+    </style>
+    <script type="module" src="./ivory-octave.ts"></script>
+  </head>
+  <body>
+    <main>
+      <p><a href="./">Keyboard playground</a></p>
+      <h1>Realistic Top-down texture study</h1>
+      <label>Choose the local Ivory <code>piano_full</code> folder
+        <input id="artwork" type="file" webkitdirectory>
+      </label>
+      <label>Range
+        <select id="ivory-range">
+          <option value="octave">C4–B4</option>
+          <option value="two-octaves">C4–B5</option>
+          <option value="full">A0–C8 (88 keys)</option>
+          <option value="partial">E4–F♯4</option>
+          <option value="black-ends">D♯4–F♯4</option>
+        </select>
+      </label>
+      <p id="status" role="status">Select <code>demo/ivory-piano-face/piano_full</code> to load the artwork.</p>
+      <fieldset id="controls" disabled>
+        <legend>Key travel</legend>
+        <div class="controls" id="note-buttons"></div>
+        <div class="controls">
+          <button id="release" type="button">Release all</button>
+          <label><input id="animate" type="checkbox" checked> Animate travel</label>
+          <label><input id="annotate" type="checkbox"> Labels and overlays</label>
+          <button id="download" type="button">Download textured SVG</button>
+        </div>
+        <p>Use the buttons or click the corresponding keys.</p>
+      </fieldset>
+      <section class="sample" id="texture" hidden>
+        <h2>Ivory artwork</h2>
+        <div class="ivory-display">
+          <canvas id="ivory-canvas" width="1464" height="750" aria-hidden="true"></canvas>
+          <div id="octave"></div>
+        </div>
+      </section>
+      <section class="sample">
+        <h2>Realistic SVG baseline</h2>
+        <div id="baseline"></div>
+      </section>
+    </main>
+  </body>
+</html>

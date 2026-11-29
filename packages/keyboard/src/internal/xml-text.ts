@@ -1,9 +1,8 @@
+// Unicode mode treats valid surrogate pairs as a single code point.
+const invalidXmlCharacter = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/u;
+
 export function validateXmlText(text: string): void {
-  for (const character of text) {
-    const code = character.codePointAt(0)!;
-    if ((code < 0x20 && character !== '\t' && character !== '\r' && character !== '\n')
-      || (code >= 0xD800 && code <= 0xDFFF) || code === 0xFFFE || code === 0xFFFF) {
-      throw new TypeError('SVG text contains an invalid XML character');
-    }
+  if (invalidXmlCharacter.test(text)) {
+    throw new TypeError('SVG text contains an invalid XML character');
   }
 }

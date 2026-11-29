@@ -8,6 +8,7 @@ import { reserveLivePrefix } from './identifiers.js';
 import { measureContainer } from './measure.js';
 import { scopeMotion, updateMotion } from './motion.js';
 import { FrontMotion } from './front-motion.js';
+import { IvoryMotion } from './ivory-motion.js';
 
 interface MountSizing {
   readonly mode: 'container' | 'fixed';
@@ -48,6 +49,7 @@ export class MountedSvg {
   #viewport: Viewport | null = null;
   #animation: ResolvedAnimation;
   #frontMotion: FrontMotion | undefined;
+  #ivoryMotion: IvoryMotion | undefined;
   #active = false;
 
   constructor(
@@ -80,6 +82,7 @@ export class MountedSvg {
     this.#active = true;
     try {
       this.#updateFrontMotion();
+      this.#updateIvoryMotion();
       this.resize();
       if (this.#slot !== container) {
         container.insertBefore(this.#slot, container.firstChild);
@@ -100,6 +103,13 @@ export class MountedSvg {
       this.#frontMotion?.destroy();
       this.#frontMotion = undefined;
     }
+  }
+
+  #updateIvoryMotion(): void {
+    this.#ivoryMotion?.destroy();
+    const window = this.#container.ownerDocument.defaultView;
+    const ivory = this.#drawing.ivory;
+    this.#ivoryMotion = window && ivory ? new IvoryMotion(window, ivory) : undefined;
   }
 
   #buildDrawing(scene: KeyboardScene): ReturnType<typeof buildSvg> {
@@ -211,7 +221,10 @@ export class MountedSvg {
     }
 
     this.#drawing = drawing;
-    if (scene) this.#updateFrontMotion();
+    if (scene) {
+      this.#updateFrontMotion();
+      this.#updateIvoryMotion();
+    }
     this.#sizing = sizing;
     this.#intrinsicSize = intrinsicSize;
     if (scene) {
@@ -224,12 +237,15 @@ export class MountedSvg {
   setAnimation(animation: ResolvedAnimation): void {
     this.#animation = animation;
     this.#frontMotion?.setAnimation(animation);
+    this.#ivoryMotion?.finish();
     updateMotion(this.#motionStyle, this.#ids.prefix, animation);
   }
 
   restyle(scene: KeyboardScene): void {
     this.#frontMotion?.finish();
+    const previousArtwork = this.#drawing.ivory?.artwork;
     updateSvg(this.#drawing, scene, this.#ids.prefix);
+    if (scene.ivory?.artwork !== previousArtwork) this.#updateIvoryMotion();
     this.#appearance = scene.appearance;
     this.#pressedMode = scene.pressedMode;
   }
@@ -239,6 +255,7 @@ export class MountedSvg {
     if (!nodes) return;
     const presentation = keyPresentation(nodes.kind, this.#appearance, pressed, this.#pressedMode);
     updateKeyPresentation(nodes, presentation, this.#ids.prefix);
+    this.#ivoryMotion?.move(note, pressed, this.#animation.enabled && this.#animation.duration > 0);
     if (nodes.frontFace && nodes.projectFace) {
       if (this.#frontMotion) this.#frontMotion.move(nodes.frontFace, nodes.projectFace, pressed);
       else nodes.frontFace.setAttribute('points', nodes.projectFace(Number(pressed)));
@@ -252,6 +269,10 @@ export class MountedSvg {
 
   get viewport(): Viewport | null {
     return this.#viewport;
+  }
+
+  get ivoryHitTest() {
+    return this.#drawing.ivory?.artwork.hitTest;
   }
 
   toLayoutPoint(clientX: number, clientY: number): { x: number; y: number } | null {
@@ -310,6 +331,7 @@ export class MountedSvg {
       this.stopObserving();
     } finally {
       this.#frontMotion?.destroy();
+      this.#ivoryMotion?.destroy();
       this.#ids.release();
       this.#drawing.root.remove();
       this.#motionStyle.remove();

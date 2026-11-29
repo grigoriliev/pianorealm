@@ -102,13 +102,17 @@ Open [the playground](http://127.0.0.1:5173/demo/) or use the port Vite prints. 
 
 The playground links to a [Realistic Front perspective comparison](http://127.0.0.1:5173/demo/front-perspective.html). Its C4–B4 controls press and release notes in both views. Click a key in the front view to try projected hit testing. **Download SVG** exports the current selection's settled state.
 
+The [local Ivory Top-down texture study](http://127.0.0.1:5173/demo/ivory-octave.html) loads artwork and resting hit masks from the local `demo/ivory-piano-face/piano_full` folder. Choose that folder, then select the full A0–C8 range, C4–B4, C4–B5, E4–F♯4, or D♯4–F♯4. Every note animates in the 88-key, one-octave, two-octave, and D♯4–F♯4 ranges. E4 and F♯4 animate in the shorter fixture. Context keys alongside black endpoints return no hit. Click keys or use the buttons to build chords. Enable **Labels and overlays** to draw note labels and markers above the Canvas. **Download textured SVG** encodes the selected chord's settled image on demand and embeds it with any enabled annotations for offline use. With local Ivory assets and Google Chrome installed, run `node tests/artifacts/chrome-ivory-octave.mjs` from the package directory.
+
+The Ivory study uses package-private artwork helpers. Its implementation history includes both browser verification commands, and the performance record includes the reproducible benchmarks. [Ivory implementation history](docs/IVORY_IMPLEMENTATION_HISTORY.md) · [Performance history](docs/IVORY_PERFORMANCE.md) · [Study decisions](ARCHITECTURE.md#local-ivory-study-decisions)
+
 Enter note names or integer MIDI numbers separated by spaces or commas, or try the C major and F♯ minor presets. **Show example annotations** adds a “Do” label, a circle and badge on C4, a highlight and text overlay on E4, and a number on G4. **Indicator only** and **Square** make the pressed state distinguishable by shape. The controls belong to the playground. The piano drawing itself is display-only.
 
 Under **Pressed colors**, choose **Shared color** for one picker or **Separate colors** for white-key and black-key pickers. Preview the fills with **Color and indicator** or **Color only**. Choose **Skin defaults** to clear the overrides.
 
 Copy the mounted or static JavaScript example for the current preview. Each **Download SVG** uses `PianoKeyboard.renderToSVG()` and captures the current diagram at its fixed or measured viewport size. Downloads use distinct prefixes for definition IDs. Static examples and downloads show the final appearance immediately.
 
-The playground uses the public source entry point. The production bundle contains only library code.
+The standard playground uses the public source entry point. The production bundle contains only library code.
 
 ## Note utilities
 
