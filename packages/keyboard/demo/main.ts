@@ -1,4 +1,5 @@
 import { normalizeNote, PianoKeyboard } from '../src/index.js';
+import { isIvorySkin } from '../src/scene/ivory-study.js';
 import type {
   BuiltInSkin, IndicatorOptions, KeyboardEventMap, KeyboardOptions, KeyOverlays, LabelMode,
   Orientation, PressedMode, StaticKeyboardOptions,
@@ -79,7 +80,7 @@ function staticOptions(index: number, idPrefix: string): StaticKeyboardOptions {
   const selectedSizing: SizingOptions | undefined = sample.layout?.sizing ?? sizing;
   return {
     ...visuals,
-    skin: index > 0 && visuals.skin === 'ivory' ? 'realistic' : visuals.skin,
+    skin: index > 0 && isIvorySkin(visuals.skin) ? 'realistic' : visuals.skin,
     orientation: sample.layout?.orientation ?? visuals.orientation,
     range: sample.layout?.range ?? visuals.range,
     sizing: selectedSizing?.mode === 'container'
@@ -94,7 +95,7 @@ function updateCode(): void {
   copyStatus.textContent = '';
   const json = (value: unknown) => JSON.stringify(value, null, 2);
   if (find<HTMLSelectElement>('#example-api').value === 'static') {
-    const render = options.skin === 'ivory' ? 'await PianoKeyboard.renderToSVGAsync' : 'PianoKeyboard.renderToSVG';
+    const render = isIvorySkin(options.skin) ? 'await PianoKeyboard.renderToSVGAsync' : 'PianoKeyboard.renderToSVG';
     code.value = `import { PianoKeyboard } from '@pianorealm/keyboard';
 
 // Use a distinct idPrefix for each inline copy.
@@ -107,7 +108,7 @@ const container = document.getElementById('piano');
 const options = ${json(options)};
 const keyboard = new PianoKeyboard({ ...options, container });
 keyboard.setPressedKeys(${json(pressedKeys)});
-${options.skin === 'ivory' ? 'await keyboard.whenReady();\n' : ''}// Call keyboard.destroy() when removing the host.`;
+${isIvorySkin(options.skin) ? 'await keyboard.whenReady();\n' : ''}// Call keyboard.destroy() when removing the host.`;
   }
 }
 
@@ -121,7 +122,7 @@ function optionalNumber(input: HTMLInputElement): number | undefined {
 }
 
 function apply(): void {
-  const ivory = skinPicker.value === 'ivory';
+  const ivory = isIvorySkin(skinPicker.value);
   for (const name of ['octaves', 'partial']) {
     const option = rangePicker.querySelector<HTMLOptionElement>(`[value="${name}"]`)!;
     option.disabled = ivory;
@@ -205,7 +206,7 @@ form.addEventListener('submit', event => {
 });
 form.addEventListener('change', apply);
 preview.addEventListener('click', event => {
-  if (options.skin !== 'ivory') return;
+  if (!isIvorySkin(options.skin)) return;
   const note = keyboards[0].getNoteAtPoint(event.clientX, event.clientY);
   if (note === null) return;
   const selection = keyboards[0].getPressedKeys();
@@ -230,7 +231,7 @@ for (const [index, { name }] of samples.entries()) {
   find(`#${name} button`).addEventListener('click', async () => {
     try {
       const config = staticOptions(index, `keyboard-${exportNamespace}-${++exportIndex}`);
-      const xml = config.skin === 'ivory' ? await PianoKeyboard.renderToSVGAsync(config) : PianoKeyboard.renderToSVG(config);
+      const xml = config.skin && isIvorySkin(config.skin) ? await PianoKeyboard.renderToSVGAsync(config) : PianoKeyboard.renderToSVG(config);
       const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' }));
       const link = document.createElement('a');
       link.href = url;

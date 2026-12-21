@@ -11,7 +11,8 @@ from firefox import run_firefox
 
 PACKAGE = Path(__file__).resolve().parents[2]
 GUIDE = PACKAGE / "docs/guides/anki-integration.md"
-BUNDLES = ("pianorealm-keyboard.umd.js", "pianorealm-keyboard.umd.min.js")
+BUNDLES = ("pianorealm-keyboard.umd.js", "pianorealm-keyboard.umd.min.js",
+           "pianorealm-keyboard.ivory-vector.umd.min.js")
 
 
 def check_pages(driver, directory):
@@ -46,6 +47,25 @@ def check_pages(driver, directory):
             time.sleep(0.1)
         else:
             raise TimeoutError(f"{bundle}: test did not finish")
+
+    driver.call("Marionette:SetContext", value="chrome")
+    driver.evaluate('Services.prefs.setIntPref("ui.prefersReducedMotion", 0);')
+    driver.call("Marionette:SetContext", value="content")
+    skin_fixture = Path(__file__).with_name("ivory-skins.html").as_uri()
+    for edition in ("standard", "vector"):
+        driver.call("WebDriver:Navigate", url=f"{skin_fixture}?edition={edition}")
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline:
+            error, summary, online = driver.evaluate(
+                "return [document.body.dataset.failure, document.body.dataset.pass, navigator.onLine];")
+            assert not error, error
+            if summary:
+                assert online is False
+                print(summary)
+                break
+            time.sleep(0.1)
+        else:
+            raise TimeoutError(f"{edition}: Ivory skin test did not finish")
 
 
 if __name__ == "__main__":

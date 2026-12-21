@@ -11,6 +11,11 @@ export const ivoryRanges = {
   'black-ends': { from: 63, to: 66, origin: 210, width: 844 },
 } as const;
 export type IvoryRange = keyof typeof ivoryRanges;
+export type IvorySkin = 'ivory' | 'ivory-vector';
+
+export function isIvorySkin(skin: string): skin is IvorySkin {
+  return skin === 'ivory' || skin === 'ivory-vector';
+}
 
 const bundledRanges = ['full', 'octave', 'two-octaves', 'black-ends'] as const satisfies readonly IvoryRange[];
 

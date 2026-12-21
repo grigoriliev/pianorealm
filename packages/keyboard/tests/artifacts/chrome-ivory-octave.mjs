@@ -8,12 +8,16 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const decodeSource = decodeSourceText();
 const bundled = process.argv.includes('--bundled');
+const skins = process.argv.includes('--skins');
+const esmFixture = process.env.IVORY_ESM_FIXTURE;
 const directory = await mkdtemp(join(tmpdir(), 'pianorealm-ivory-chrome-'));
 let chrome;
 try {
-  const build = spawnSync('python3', ['-B', fileURLToPath(new URL('./firefox-ivory-octave.py', import.meta.url)),
-    '--build-fixture', directory, ...(bundled ? ['--bundled'] : [])], { stdio: 'inherit' });
-  assert.equal(build.status, 0, 'build the shared local fixture');
+  if (!skins) {
+    const build = spawnSync('python3', ['-B', fileURLToPath(new URL('./firefox-ivory-octave.py', import.meta.url)),
+      '--build-fixture', directory, ...(bundled ? ['--bundled'] : [])], { stdio: 'inherit' });
+    assert.equal(build.status, 0, 'build the shared local fixture');
+  }
   chrome = spawn(process.env.CHROME_BIN || 'google-chrome', [
     '--headless', '--no-first-run', '--disable-background-networking', '--remote-debugging-pipe',
     '--force-prefers-reduced-motion=no-preference', `--user-data-dir=${directory}/profile`,
@@ -72,6 +76,32 @@ try {
   await send('Network.enable');
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  if (skins) {
+    const fixture = new URL('./ivory-skins.html', import.meta.url).href;
+    await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 2, mobile: false });
+    for (const [edition, page] of [['standard', fixture], ['vector', fixture],
+      ...(esmFixture ? [['esm', esmFixture]] : [])]) {
+      if (edition === 'esm') {
+        await send('Network.emulateNetworkConditions', {
+          offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+        });
+      }
+      const { errorText } = await send('Page.navigate', { url: `${page}?edition=${edition}` });
+      assert(!errorText, errorText);
+      let summary;
+      for (let i = 0; i < 250 && !summary; i++) {
+        const [error, pass, online] = await evaluate(`location.search === '?edition=${edition}' && document.body
+          ? [document.body.dataset.failure, document.body.dataset.pass, navigator.onLine] : []`);
+        assert(!error, error);
+        if (pass) {
+          assert.equal(online, edition === 'esm');
+          summary = pass;
+        } else await delay(200);
+      }
+      assert(summary, `${edition} skin check timed out`);
+      console.log(summary);
+    }
+  }
   const fixture = pathToFileURL(join(directory, 'fixture.html')).href;
   const benchmark = process.argv.includes('--benchmark');
   const ranges = [
@@ -81,7 +111,7 @@ try {
     { name: 'partial', width: 632, origin: 422, notes: 3 },
     { name: 'black-ends', width: 844, origin: 210, notes: 4 },
   ];
-  for (const [{ name, width: nativeWidth, origin, notes }, dpr] of ranges.flatMap(range => [[range, 1], [range, 2]])) {
+  for (const [{ name, width: nativeWidth, origin, notes }, dpr] of (skins ? [] : ranges.flatMap(range => [[range, 1], [range, 2]]))) {
     if (benchmark && name !== 'full') continue;
     if (bundled && name === 'partial') continue;
     const query = `?dpr=${dpr}&range=${name}${benchmark ? '&benchmark=1' : ''}`;

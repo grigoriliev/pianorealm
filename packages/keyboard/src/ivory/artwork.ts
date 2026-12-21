@@ -1,5 +1,6 @@
 import { ivoryAnimatedNotes, ivoryBlackKeys as blackKeys, ivoryWhiteKeys as whiteKeys, ivoryHeight as height, ivoryLastFrame as lastFrame, ivoryPatches, ivoryRanges, ivoryWidth } from '../scene/ivory-study.js';
 import type { IvoryRange } from '../scene/ivory-study.js';
+import { decodeIvoryImage } from './decode-image.js';
 
 // Top-down tile sizes and source coordinates come from Ivory's octave manifest.
 const columns = 7;
@@ -24,23 +25,19 @@ function context(canvas: HTMLCanvasElement, w: number, h: number, options?: Canv
   return ctx;
 }
 
-type ReadIvoryAsset = (name: string) => Blob | Promise<Blob>;
+type IvoryAsset = Blob | HTMLCanvasElement;
+type ReadIvoryAsset = (name: string) => IvoryAsset | Promise<IvoryAsset>;
+export type IvoryPoseImage = ImageBitmap | HTMLImageElement;
 
 async function loadImage(
   document: Document, readAsset: ReadIvoryAsset, name: string, w: number, h: number,
-): Promise<HTMLImageElement> {
-  const url = URL.createObjectURL(await readAsset(name));
-  try {
-    const image = document.createElement('img');
-    image.src = url;
-    await image.decode();
-    if (image.naturalWidth !== w || image.naturalHeight !== h) {
-      throw new Error(`Unexpected dimensions for ${name}.`);
-    }
-    return image;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+): Promise<HTMLImageElement | HTMLCanvasElement> {
+  const asset = await readAsset(name);
+  const image = 'getContext' in asset ? asset : await decodeIvoryImage(document, asset);
+  const width = 'naturalWidth' in image ? image.naturalWidth : image.width;
+  const height = 'naturalHeight' in image ? image.naturalHeight : image.height;
+  if (width !== w || height !== h) throw new Error(`Unexpected dimensions for ${name}.`);
+  return image;
 }
 
 function buildHitMap(
@@ -66,7 +63,10 @@ function buildHitMap(
   };
 }
 
-export async function loadIvoryArtwork(document: Document, rangeName: IvoryRange, readAsset: ReadIvoryAsset) {
+export async function loadIvoryArtwork(
+  document: Document, rangeName: IvoryRange, readAsset: ReadIvoryAsset,
+  preparedPoses: ReadonlyMap<string, readonly IvoryPoseImage[]> = new Map(),
+) {
   const { from, to, width, origin } = ivoryRanges[rangeName];
   const playable = (key: Key) => key.note >= from && key.note <= to;
   const visibleWhites = whiteKeys.filter(key => key.x >= origin && key.x < origin + width);
@@ -103,7 +103,8 @@ export async function loadIvoryArtwork(document: Document, rangeName: IvoryRange
     ];
   }
   async function loadTiles(templates: readonly Key[], kind: 'atlas' | 'cavity') {
-    const unique = [...new Map(templates.map(key => [key.source, key])).values()];
+    const unique = [...new Map(templates.map(key => [key.source, key])).values()]
+      .filter(key => kind !== 'atlas' || !preparedPoses.has(key.source));
     return new Map(await Promise.all(unique.map(async key => [key.source,
       await loadImage(document, readAsset, `${key.source}-${kind}.png`, key.width * (kind === 'atlas' ? columns : 1),
         key.height * (kind === 'atlas' ? rows : 1))] as const)));
@@ -113,11 +114,12 @@ export async function loadIvoryArtwork(document: Document, rangeName: IvoryRange
     loadTiles(keys.flatMap(key => parts(key).map(({ source }) => source)), 'atlas'),
     loadTiles(movingKeys.flatMap(key => parts(key).map(({ source }) => source)), 'cavity'),
   ]);
-  const atlasFrames = new Map<string, ImageBitmap[]>();
+  // A successful load takes ownership of the supplied poses until disposal.
+  const atlasFrames = new Map(preparedPoses);
   if (rangeName === 'full' && typeof createImageBitmap === 'function') {
     for (const [name, atlas] of atlases) {
-      const w = atlas.naturalWidth / columns;
-      const h = atlas.naturalHeight / rows;
+      const w = ('naturalWidth' in atlas ? atlas.naturalWidth : atlas.width) / columns;
+      const h = ('naturalHeight' in atlas ? atlas.naturalHeight : atlas.height) / rows;
       const frames: ImageBitmap[] = [];
       try {
         for (let frame = 0; frame <= lastFrame; frame++) {
@@ -374,7 +376,9 @@ export async function loadIvoryArtwork(document: Document, rangeName: IvoryRange
   return {
     composite, noteAtPixel, width,
     dispose() {
-      for (const frames of atlasFrames.values()) for (const frame of frames) frame.close();
+      for (const frames of atlasFrames.values()) {
+        for (const frame of frames) if ('close' in frame) frame.close();
+      }
       atlasFrames.clear();
     },
   };

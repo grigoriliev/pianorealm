@@ -8,12 +8,13 @@ import { validateRecord } from '../internal/validate-record.js';
 import { defaultNotation, validateNotation } from '../notes/notation.js';
 import type { NotationOptions } from '../notes/notation.js';
 import { normalizeRange } from '../notes/ranges.js';
-import { bundledIvoryRange } from '../scene/ivory-study.js';
+import { bundledIvoryRange, isIvorySkin } from '../scene/ivory-study.js';
 import type { MidiRange, NoteRange } from '../notes/ranges.js';
 import { normalizeAnimation, resolveAnimation } from './animation.js';
 import type { AnimationOptions, ResolvedAnimation } from './animation.js';
 
 export type Orientation = 'horizontal' | 'vertical';
+declare const __PIANOREALM_IVORY_VECTOR_ONLY__: boolean;
 export type KeyboardView = 'top-down' | 'front-perspective';
 type SizingMode = 'container' | 'fixed';
 
@@ -201,7 +202,10 @@ export function normalizeConfig(
   if (view === 'front-perspective' && (orientation !== 'horizontal' || skin !== 'realistic')) {
     throw new RangeError('Front perspective requires horizontal orientation and the Realistic skin');
   }
-  if (skin === 'ivory') {
+  if (isIvorySkin(skin)) {
+    if (__PIANOREALM_IVORY_VECTOR_ONLY__ && skin === 'ivory') {
+      throw new RangeError('The ivory skin is unavailable in this build. Select ivory-vector.');
+    }
     if (orientation !== 'horizontal') throw new RangeError('Ivory requires horizontal Top-down orientation');
     bundledIvoryRange(range);
   }

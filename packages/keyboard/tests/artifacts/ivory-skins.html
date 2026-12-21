@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Built-in Ivory skin verification</title>
+<div id="preview" style="position:fixed;left:0;top:0"></div>
+<script type="module">
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const edition = new URLSearchParams(location.search).get('edition');
+  const vectorOnly = edition === 'vector';
+  const esm = edition === 'esm';
+  const output = document.body.dataset;
+  const host = document.querySelector('#preview');
+  const full = { from: 21, to: 108 };
+  const held = [21, 64, 66, 67, 71, 72, 108];
+  const sizing = { mode: 'fixed', width: 759.5, height: 759.5 * 750 / 10868 };
+  const requests = new Set();
+  const fetchAsset = window.fetch;
+  window.fetch = (url, ...args) => {
+    const asset = new URL(url, location.href);
+    assert(esm ? asset.origin === location.origin && asset.pathname.endsWith('.png')
+      : asset.protocol === 'data:', 'Ivory asset must come from this distribution');
+    requests.add(url);
+    return fetchAsset(url, ...args);
+  };
+
+  async function loadKeyboard() {
+    if (esm) return (await import('../../dist/pianorealm-keyboard.esm.js')).PianoKeyboard;
+    const script = document.createElement('script');
+    const name = vectorOnly ? 'pianorealm-keyboard.ivory-vector.umd.min.js' : 'pianorealm-keyboard.umd.min.js';
+    const loaded = new Promise((resolve, reject) => {
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Could not load ' + name));
+    });
+    script.src = '../../dist/' + name;
+    document.head.append(script);
+    await loaded;
+    return Pianorealm.Keyboard;
+  }
+
+  const same = (left, right) => left.length === right.length && left.every((value, i) => value === right[i]);
+  function pixels(canvas) {
+    return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  }
+
+  function hitRange(keyboard, canvas, from, to) {
+    const hit = new Set();
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    for (const y of [0.25, 0.72]) {
+      for (let x = 0.25; x < width; x += 0.5) hit.add(keyboard.getNoteAtPoint(left + x, top + height * y));
+    }
+    hit.delete(null);
+    assert(hit.size === to - from + 1 && [...hit].every(note => note >= from && note <= to), 'playable hit range');
+  }
+
+  async function verify() {
+    const Keyboard = await loadKeyboard();
+    const keyboard = new Keyboard({ container: host, range: full, sizing, pressedMode: 'color' });
+    assert(requests.size === 0, 'artwork loading is deferred');
+    const raf = window.requestAnimationFrame;
+    const cancel = window.cancelAnimationFrame;
+    let time = performance.now();
+    let id = 0;
+    const callbacks = new Map();
+    performance.now = () => time;
+    window.requestAnimationFrame = callback => { callbacks.set(++id, callback); return id; };
+    window.cancelAnimationFrame = key => callbacks.delete(key);
+    function advance(ms) {
+      time += ms;
+      const current = [...callbacks.values()];
+      callbacks.clear();
+      current.forEach(callback => callback(time));
+    }
+    let pngRest;
+    try {
+      if (vectorOnly) {
+        try {
+          keyboard.setSkin('ivory');
+          throw new Error('PNG skin selected in vector-only build');
+        } catch (error) {
+          assert(error instanceof RangeError && /unavailable/.test(error.message), 'PNG skin rejection');
+        }
+      }
+      keyboard.setPressedKeys(held);
+      for (const skin of vectorOnly ? ['ivory-vector'] : ['ivory', 'ivory-vector']) {
+        requests.clear();
+        const previous = host.querySelector('canvas');
+        keyboard.setSkin(skin);
+        assert(!host.querySelector('canvas') && keyboard.getNoteAtPoint(20, 20) === null, 'pending artwork lifecycle');
+        const ready = keyboard.whenReady();
+        await ready;
+        const canvas = host.querySelector('canvas');
+        assert(canvas && previous !== canvas && keyboard.whenReady() === ready, 'selected artwork mounted');
+        assert(same(keyboard.getPressedKeys(), held), 'held notes survive a skin switch');
+        assert(requests.size === (skin === 'ivory' ? 17 : 8), 'skin-specific asset set: ' + requests.size);
+        hitRange(keyboard, canvas, 21, 108);
+        const fullPress = pixels(canvas);
+        keyboard.clearPressedKeys();
+        advance(55);
+        const release = pixels(canvas);
+        advance(56);
+        const rest = pixels(canvas);
+        assert(!same(rest, release) && !same(fullPress, release) && !same(fullPress, rest), 'release moves through an intermediate pose');
+        keyboard.setPressedKeys(held);
+        advance((150 - 115 * 80 / 127) / 2);
+        const press = pixels(canvas);
+        advance(100);
+        assert(!same(press, rest) && !same(press, fullPress) && same(pixels(canvas), fullPress), 'press moves through to the held pose');
+        if (skin === 'ivory') pngRest = rest;
+        else if (pngRest) assert(!same(pngRest, rest), 'vector artwork differs from the original PNGs');
+      }
+      const range = { from: 63, to: 66 };
+      keyboard.setRange(range.from, range.to);
+      const stale = keyboard.whenReady();
+      keyboard.setSkin('minimal');
+      keyboard.setSkin('ivory-vector');
+      const ready = keyboard.whenReady();
+      await Promise.all([stale, ready]);
+      assert(keyboard.whenReady() === ready && same(keyboard.getPressedKeys(), held), 'stale load leaves the current selection mounted');
+      hitRange(keyboard, host.querySelector('canvas'), 63, 66);
+
+      const xml = await Keyboard.renderToSVGAsync({
+        skin: 'ivory-vector', range, pressedKeys: held, labels: { mode: 'note' },
+      });
+      const svg = new DOMParser().parseFromString(xml, 'image/svg+xml').documentElement;
+      assert(svg.querySelector('[data-ivory-texture][href^="data:image/png;base64,"]')
+        && svg.querySelector('[data-layer="labels"] text'), 'offline export carries the settled artwork and labels');
+      const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' }));
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        assert(image.naturalWidth === 844 && image.naturalHeight === 750, 'offline export dimensions');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } finally {
+      keyboard.destroy();
+      window.requestAnimationFrame = raf;
+      window.cancelAnimationFrame = cancel;
+      delete performance.now;
+    }
+    output.pass = `PASS ${edition}, DPR ${devicePixelRatio}, A0–C8 press and release, hits, skin switches, D♯4–F♯4 offline export`;
+  }
+  verify().catch(error => { output.failure = error.stack || String(error); });
+</script>

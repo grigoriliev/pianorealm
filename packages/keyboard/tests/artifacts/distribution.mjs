@@ -18,6 +18,8 @@ const manifest = readFileSync(join(root, 'package.json'));
 const { version } = JSON.parse(manifest);
 const buildMarker = Symbol.for('@pianorealm/keyboard/standalone-version');
 const render = PianoKeyboard.renderToSVG;
+const vectorBundle = 'pianorealm-keyboard.ivory-vector.umd.min.js';
+const classicNames = ['pianorealm-keyboard.umd.js', 'pianorealm-keyboard.umd.min.js', vectorBundle];
 
 test('packed ESM and declarations work for an external consumer without DOM or source files', async () => {
   const consumer = mkdtempSync(join(tmpdir(), 'pianorealm-consumer-'));
@@ -39,7 +41,7 @@ test('packed ESM and declarations work for an external consumer without DOM or s
       'docs/guides/_pianorealm-anki-card.js', 'dist/index.d.ts']) {
       assert.ok(packed.includes(path), path);
     }
-    for (const name of ['pianorealm-keyboard.esm.js', 'pianorealm-keyboard.umd.js', 'pianorealm-keyboard.umd.min.js']) {
+    for (const name of ['pianorealm-keyboard.esm.js', ...classicNames]) {
       assert.ok(packed.includes('dist/' + name));
       assert.ok(packed.includes('dist/' + name + '.map'));
       const sourceMap = JSON.parse(readFileSync(join(dist, name + '.map'), 'utf8'));
@@ -199,7 +201,16 @@ test('static SVG rejects invalid options and does not affect later rendering', (
   }
 });
 
-const classicNames = ['pianorealm-keyboard.umd.js', 'pianorealm-keyboard.umd.min.js'];
+test('vector-only script embeds the static Ivory artwork and drops the motion atlases', () => {
+  const assetDir = join(root, 'src/ivory/ivory-assets');
+  const payloads = include => new Set(readdirSync(assetDir).filter(include)
+    .map(name => readFileSync(join(assetDir, name)).toString('base64')));
+  const embedded = name => new Set(Array.from(readFileSync(join(dist, name), 'utf8')
+    .matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g), match => match[1]));
+  assert.deepEqual(embedded(vectorBundle), payloads(name => name.endsWith('.png') && !name.endsWith('-atlas.png')));
+  assert.deepEqual(embedded('pianorealm-keyboard.umd.min.js'), payloads(name => name.endsWith('.png')));
+});
+
 const classic = classicNames.map(name => {
   const code = readFileSync(join(dist, name), 'utf8');
   assert.ok(code.length > 0, name);

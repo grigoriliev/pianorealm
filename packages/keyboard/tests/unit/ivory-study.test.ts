@@ -1,23 +1,67 @@
+import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import { PianoKeyboard } from '../../src/index.js';
+import { loadIvoryArtwork } from '../../src/ivory/artwork.js';
 import { ivoryHeight, ivoryWidth, withIvoryArtwork } from '../../src/scene/ivory-study.js';
 import type { IvoryArtwork, IvoryPng } from '../../src/scene/ivory-study.js';
 
 const png: IvoryPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
 const whitePng: IvoryPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP4DwABAQEAsTj2FAAAAABJRU5ErkJggg==';
 
+it('rejects a prepared Ivory canvas with incorrect dimensions', async () => {
+  const { window } = new JSDOM();
+  try {
+    const canvas = window.document.createElement('canvas');
+    await expect(loadIvoryArtwork(window.document, 'octave', () => canvas))
+      .rejects.toThrow('Unexpected dimensions for octave.png.');
+  } finally {
+    window.close();
+  }
+});
+
+it.each([
+  { source: 'A4', other: 'G4', width: 206 },
+  { source: 'B4', other: 'A4', width: 204 },
+  { source: 'D', other: 'E', width: 212 },
+  { source: 'E', other: 'F4', width: 210 },
+  { source: 'F4', other: 'E', width: 210 },
+  { source: 'As4', other: 'Gs4', width: 116, height: 466 },
+  { source: 'Gs4', other: 'Fs4', width: 116, height: 466 },
+])('skips the $source PNG atlas when key-sized SVG poses are supplied', async ({ source, other, width, height = 749 }) => {
+  const { window } = new JSDOM();
+  try {
+    const requests: string[] = [];
+    const read = (name: string) => {
+      requests.push(name);
+      return Promise.reject(new Error('Stop before decoding.'));
+    };
+    // The test stops at asset loading, before the compositor draws these poses.
+    const poses = Array.from({ length: 21 }, () => ({ width, height, close() {} }));
+    await expect(loadIvoryArtwork(window.document, 'octave', read, new Map([[source, poses]])))
+      .rejects.toThrow('Stop before decoding.');
+    expect(requests).toContain(`${source}-cavity.png`);
+    expect(requests).toContain(`${other}-atlas.png`);
+    expect(requests).not.toContain(`${source}-atlas.png`);
+  } finally {
+    window.close();
+  }
+});
+
 describe('bundled Ivory SVG configuration', () => {
-  it('requires browser preparation for a textured export while vector SVG stays synchronous', async () => {
-    expect(() => PianoKeyboard.renderToSVG({ skin: 'ivory' })).toThrow(/renderToSVGAsync/);
-    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory' })).rejects.toThrow(/requires a browser/);
+  it.each(['ivory', 'ivory-vector'] as const)('requires browser preparation for %s export', async skin => {
+    expect(() => PianoKeyboard.renderToSVG({ skin })).toThrow(/renderToSVGAsync/);
+    await expect(PianoKeyboard.renderToSVGAsync({ skin })).rejects.toThrow(/requires a browser/);
+  });
+
+  it('keeps the plain SVG skins synchronous', async () => {
     const vector = { skin: 'realistic', idPrefix: 'vector-svg' } as const;
     expect(await PianoKeyboard.renderToSVGAsync(vector)).toBe(PianoKeyboard.renderToSVG(vector));
   });
 
-  it('rejects unavailable Ivory orientations, views, and ranges before artwork loads', async () => {
-    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory', orientation: 'vertical' })).rejects.toThrow(/horizontal/);
-    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory', view: 'front-perspective' })).rejects.toThrow(/Front perspective/);
-    await expect(PianoKeyboard.renderToSVGAsync({ skin: 'ivory', range: { from: 'E4', to: 'F#4' } })).rejects.toThrow(/Ivory supports/);
+  it.each(['ivory', 'ivory-vector'] as const)('validates %s orientation, view, and range before loading', async skin => {
+    await expect(PianoKeyboard.renderToSVGAsync({ skin, orientation: 'vertical' })).rejects.toThrow(/horizontal/);
+    await expect(PianoKeyboard.renderToSVGAsync({ skin, view: 'front-perspective' })).rejects.toThrow(/Front perspective/);
+    await expect(PianoKeyboard.renderToSVGAsync({ skin, range: { from: 'E4', to: 'F#4' } })).rejects.toThrow(/Ivory supports/);
   });
 });
 

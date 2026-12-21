@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ivory SVG edge study</title>
+    <link rel="stylesheet" href="./demo.css">
+    <style>
+      main { padding-block: 1.5rem; }
+      .full-study { max-width: calc(1519px + 1rem); }
+      .full-study .pose canvas { aspect-ratio: 10868 / 750; }
+      h1 { margin: 0 0 0.35rem; }
+      h1 + p { margin: 0 0 1.5rem; }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+      }
+      .column-heading { font-weight: 650; }
+      .playback-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+      .playback-controls input { width: min(22rem, 56vw); }
+      .pose h2 { margin: 0.9rem 0 0.3rem; font-size: 1rem; }
+      .pose canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1464 / 750;
+        background: #000;
+      }
+    </style>
+    <script type="module" src="./ivory-interiors.ts"></script>
+  </head>
+  <body>
+    <main>
+      <p><a href="./ivory-octave.html">Ivory travel study</a> ·
+        <a id="edge-study" href="./ivory-interiors.html">E4 and F♯4 bevels</a> ·
+        <a id="contact-study" href="?study=contact">F♯4 and G4 contact shadows</a> ·
+        <a id="seam-study" href="?study=seam">E4 and F4 seam</a> ·
+        <a id="de-seam-study" href="?study=de-seam">D4 and E4 seam</a> ·
+        <a id="ga-seam-study" href="?study=ga-seam">G4 and A4 seam</a> ·
+        <a id="ab-seam-study" href="?study=ab-seam">A4 and B4 seam</a> ·
+        <a id="gs-contact-study" href="?study=gs-contact">G♯4 between G4 and A4</a> ·
+        <a id="as-contact-study" href="?study=as-contact">A♯4 between A4 and B4</a> ·
+        <a id="full-study" href="?study=full">Full keyboard A0–C8</a>
+      </p>
+      <h1>Ivory SVG edge study</h1>
+      <p id="summary">E4 and F♯4 move together in C4–B4. The right column rebuilds those two keys as SVG paths and gradients, including their bevels and edges.</p>
+      <p id="status" role="status">Preparing the comparison…</p>
+      <div id="comparison" hidden>
+        <section id="playback" class="pose" hidden>
+          <h2>Independent press and release</h2>
+          <div class="pair column-heading" aria-hidden="true">
+            <span>Original PNG</span>
+            <span>SVG faces and bevels</span>
+          </div>
+          <div class="pair">
+            <canvas role="img" aria-label="Original PNG, press and release"></canvas>
+            <canvas role="img" aria-label="SVG faces and bevels, press and release"></canvas>
+          </div>
+          <div class="playback-controls">
+            <button type="button">Play</button>
+            <label for="travel">Timeline</label>
+            <input id="travel" type="range" min="0" step="1" value="0">
+            <span id="depths"></span>
+          </div>
+        </section>
+        <div class="pair column-heading" aria-hidden="true">
+          <span>Original PNG</span>
+          <span>SVG faces and bevels</span>
+        </div>
+        <div id="poses"></div>
+      </div>
+    </main>
+  </body>
+</html>

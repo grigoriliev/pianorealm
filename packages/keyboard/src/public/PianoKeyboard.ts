@@ -4,14 +4,13 @@ import type { ConfigOptions, KeyboardView, Orientation } from '../config/normali
 import { findNoteAtPoint, validatePoint } from '../geometry/hit-testing.js';
 import { calculateLayout } from '../geometry/layout.js';
 import { validateRecord } from '../internal/validate-record.js';
-import { loadIvoryArtwork } from '../ivory/artwork.js';
-import { readBundledIvoryAsset } from '../ivory/bundled-assets.js';
+import { loadBundledIvoryArtwork } from '../ivory/bundled-assets.js';
 import { captureIvorySnapshot } from '../ivory/snapshot.js';
 import { normalizeNote } from '../notes/notation.js';
 import type { NoteInput } from '../notes/notation.js';
 import { buildScene } from '../scene/build-scene.js';
-import { bundledIvoryRange, getIvoryArtwork, ivoryDimensions } from '../scene/ivory-study.js';
-import type { IvoryArtwork, IvoryRange } from '../scene/ivory-study.js';
+import { bundledIvoryRange, getIvoryArtwork, isIvorySkin, ivoryDimensions } from '../scene/ivory-study.js';
+import type { IvoryArtwork, IvoryRange, IvorySkin } from '../scene/ivory-study.js';
 import { findSkin, normalizeAppearance } from '../skins/appearance.js';
 import type { AppearanceOptions, BuiltInSkin } from '../skins/appearance.js';
 import { PressedKeys } from '../state/pressed-keys.js';
@@ -52,7 +51,7 @@ const STATIC_FIELDS = [...CONFIG_FIELDS.filter(field => field !== 'animation'), 
 const STATIC_DEFAULTS = normalizeConfig({ sizing: { mode: 'fixed' } });
 
 function layoutFor(config: ReturnType<typeof normalizeConfig>) {
-  return calculateLayout(config.range, config.orientation, config.skin === 'ivory' ? ivoryDimensions : config.sizing);
+  return calculateLayout(config.range, config.orientation, isIvorySkin(config.skin) ? ivoryDimensions : config.sizing);
 }
 
 function normalizePressedKeys(keys: readonly NoteInput[], notation: ReturnType<typeof normalizeConfig>['notation']): Set<number> {
@@ -82,6 +81,7 @@ function serializeStatic({ config, pressed, idPrefix }: ReturnType<typeof static
 }
 
 interface BundledIvory {
+  readonly skin: IvorySkin;
   readonly range: IvoryRange;
   readonly ready: Promise<void>;
   readonly artwork?: IvoryArtwork & { dispose(): void };
@@ -103,7 +103,7 @@ export class PianoKeyboard {
   static renderToSVG(options: StaticKeyboardOptions = {}): string {
     const state = staticState(options);
     const artwork = getIvoryArtwork(options);
-    if (state.config.skin === 'ivory' && !artwork?.snapshot) {
+    if (isIvorySkin(state.config.skin) && !artwork?.snapshot) {
       throw new TypeError('The Ivory skin requires PianoKeyboard.renderToSVGAsync() in a browser');
     }
     return serializeStatic(state, artwork);
@@ -112,10 +112,10 @@ export class PianoKeyboard {
   /** Render standalone SVG, preparing the bundled Ivory texture in a browser when needed. */
   static async renderToSVGAsync(options: StaticKeyboardOptions = {}): Promise<string> {
     const state = staticState(options);
-    if (state.config.skin !== 'ivory') return serializeStatic(state, getIvoryArtwork(options));
+    if (!isIvorySkin(state.config.skin)) return serializeStatic(state, getIvoryArtwork(options));
     if (typeof document === 'undefined') throw new Error('Ivory SVG rendering requires a browser with Canvas');
     const range = bundledIvoryRange(state.config.range);
-    const artwork = await loadIvoryArtwork(document, range, readBundledIvoryAsset);
+    const artwork = await loadBundledIvoryArtwork(document, range, state.config.skin);
     try {
       const snapshot = await captureIvorySnapshot(range, state.pressed, artwork.composite);
       return serializeStatic(state, { range, snapshot });
@@ -181,7 +181,7 @@ export class PianoKeyboard {
     validatePoint(clientX, clientY);
     const ivoryHitTest = mount.ivoryHitTest;
     if (ivoryHitTest) return ivoryHitTest(clientX, clientY);
-    if (this.#config.skin === 'ivory') return null;
+    if (isIvorySkin(this.#config.skin)) return null;
     const point = mount.toLayoutPoint(clientX, clientY);
     return point ? findNoteAtPoint(this.#layout, point.x, point.y, this.#config.view === 'front-perspective') : null;
   }
@@ -319,20 +319,22 @@ export class PianoKeyboard {
     const oldSizing = previous.sizing;
     const changesRange = range.from !== previous.range.from || range.to !== previous.range.to;
     const changesOrientation = orientation !== previous.orientation;
-    const switchesIvory = (config.skin === 'ivory') !== (previous.skin === 'ivory');
-    const changesLayout = switchesIvory || changesRange || changesOrientation || sizing.whiteKeyWidth !== oldSizing.whiteKeyWidth
+    const ivory = isIvorySkin(config.skin);
+    const previousIvory = isIvorySkin(previous.skin);
+    const changesIvory = config.skin !== previous.skin && (ivory || previousIvory);
+    const changesLayout = ivory !== previousIvory || changesRange || changesOrientation || sizing.whiteKeyWidth !== oldSizing.whiteKeyWidth
       || sizing.whiteKeyHeight !== oldSizing.whiteKeyHeight || sizing.blackKeyWidth !== oldSizing.blackKeyWidth
       || sizing.blackKeyHeight !== oldSizing.blackKeyHeight;
     const changesViewport = sizing.mode !== oldSizing.mode || sizing.width !== oldSizing.width
       || sizing.height !== oldSizing.height;
-    const changesDrawing = changesLayout || config.view !== previous.view
+    const changesDrawing = changesLayout || changesIvory || config.view !== previous.view
       || (this.#ivory !== undefined && config.skin !== previous.skin);
     const changesPresentation = notation !== previous.notation || appearance !== previous.appearance
       || config.accessibility !== previous.accessibility || config.pressedMode !== previous.pressedMode || config.indicator !== previous.indicator
       || config.labels !== previous.labels || config.highlights !== previous.highlights || config.overlays !== previous.overlays;
     const layout = changesLayout ? layoutFor(config) : this.#layout;
     const oldIvory = this.#bundledIvory;
-    const artwork = config.skin === 'ivory' && !changesRange ? oldIvory?.artwork : this.#ivory;
+    const artwork = ivory ? (!changesIvory && !changesRange ? oldIvory?.artwork : undefined) : this.#ivory;
     const scene = changesDrawing || changesPresentation
       ? buildScene(config, layout, appearance, this.#pressed, artwork) : undefined;
     if (changesDrawing || changesViewport) mount.updateSizing(sizing, changesDrawing ? scene : undefined);
@@ -350,13 +352,15 @@ export class PianoKeyboard {
   }
 
   #loadBundledIvory(): void {
-    const range = this.#config.skin === 'ivory' ? bundledIvoryRange(this.#config.range) : undefined;
-    if (range === this.#bundledIvory?.range) return;
-    this.#bundledIvory?.artwork?.dispose();
+    const skin = isIvorySkin(this.#config.skin) ? this.#config.skin : undefined;
+    const range = skin ? bundledIvoryRange(this.#config.range) : undefined;
+    const previous = this.#bundledIvory;
+    if (previous && skin === previous.skin && range === previous.range) return;
+    previous?.artwork?.dispose();
     this.#bundledIvory = undefined;
-    if (!range) return;
+    if (!range || !skin) return;
     const mount = this.#requireMount();
-    const ready = loadIvoryArtwork(mount.ownerDocument, range, readBundledIvoryAsset).then(artwork => {
+    const ready = loadBundledIvoryArtwork(mount.ownerDocument, range, skin).then(artwork => {
       if (this.#mount !== mount || this.#bundledIvory?.ready !== ready) {
         artwork.dispose();
         return;
@@ -367,14 +371,14 @@ export class PianoKeyboard {
         const scene = buildScene(config, this.#layout, config.appearance, this.#pressed, loaded);
         const viewport = mount.viewport;
         mount.updateSizing(config.sizing, scene);
-        this.#bundledIvory = { range, ready, artwork: loaded };
+        this.#bundledIvory = { skin, range, ready, artwork: loaded };
         this.#emitResize(viewport, mount.viewport);
       } catch (error) {
         artwork.dispose();
         throw error;
       }
     });
-    this.#bundledIvory = { range, ready };
+    this.#bundledIvory = { skin, range, ready };
     // Observe background failures even when a caller leaves readiness unobserved.
     void ready.catch(() => {});
   }

@@ -17,6 +17,11 @@ The maintainer confirmed that they generated the supplied `piano_full/reference.
 
 The hit adapter uses measured Canvas fit for uniform axis-aligned layouts and inverts the SVG screen transform for other affine host transforms. This preserves the photographed pixel boundaries at fractional fits and the public coordinate contract for transformed hosts. Vite development consumers exclude the installed package from dependency prebundling to retain its relative PNG URLs. [Hit adapter](../../src/svg/mount.ts) · [Consumer setup](../../README.md#ivory)
 
+### SVG motion variant
+
+- Ship the nine SVG motion templates as `ivory-vector`. Rasterize each pose at key size during artwork preparation and reuse the Ivory compositor, readiness lifecycle, supported ranges, and async SVG snapshot export. Compute hits from the selected skin’s resting pose. The static octave backdrop and cavities still use the supplied PNGs.
+- Keep both skins in the standard ESM and classic builds. Ship `pianorealm-keyboard.ivory-vector.umd.min.js` as a single-file alternative that omits the PNG motion atlases. It rejects selection of `ivory` during option validation and retains the other built-in skins. Classic scripts share the same namespace and installation policy, so a page loads one edition. [Usage](../../README.md#ivory-offline-builds)
+
 ## Alternatives
 
 - A playground-only selector gives access to the same visuals using the existing file picker. It leaves applications responsible for accessing the artwork and does not provide the selected built-in distribution.

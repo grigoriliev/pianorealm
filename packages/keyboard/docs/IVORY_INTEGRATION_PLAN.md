@@ -124,3 +124,93 @@ The pressed palettes meet the 4.5:1 target, and the refreshed Realistic baseline
 Anki Desktop 26.09.3 on Debian passed one-octave travel, projected hits, and scriptless SVG checks in its offline reviewer. [Anki evidence](../PROJECT_STATE.md#front-perspective-in-anki-desktop)
 
 **Next task** — Repeat the reviewer checks on the next target Desktop platform before expanding the compatibility claim.
+
+## Vectorizing bundled Ivory
+
+Rebuild the horizontal Top-down artwork from the inside out. Start with SVG gradients for the ivory face and the graphite cap inset. Fit the outer silhouettes, bevels, front lips, and seams after the materials look right at rest and through travel. The target is a close visual match with smaller assets. The bundled PNG renderer remains the exact reference for comparison. This is a follow-up to the bundled Ivory work. [Bundled Ivory](../PROJECT_STATE.md#bundled-ivory) · [Artwork provenance](../src/ivory/ASSETS.md)
+
+### What the assets show
+
+| Bundled artwork | Files | Source bytes | Role |
+| --- | ---: | ---: | --- |
+| Motion atlases | 9 | 11,449,083 | RGBA sprites at 21 depths in a 7 × 3 grid. Frame zero also supplies the resting hit alpha. |
+| Cavities | 9 | 26,186 | Dark matte fills with soft alpha, revealed when keys move. |
+| `octave.png` | 1 | 571,269 | Opaque 1464 × 750 resting bed, including baked-in bevels, shadows, and cap fragments. |
+
+All 19 files matched the local reference derivatives byte for byte. The atlases account for 95% of the source PNG bytes, so they offer the largest potential savings. The rest bed is a separate source image. The generator keeps the original resampled F–B crop and builds C–E from derivatives. The motion atlases reproject visible surfaces and add depth-dependent edge shading. The live compositor already draws the relative-depth contact shadows as separate gradients. The Git-ignored comparison fixture under `demo/ivory-piano-face/piano_full/` contains the manifest and both generators, `build_assets.py` and `build_octave.py`. [Canvas compositor](../src/ivory/artwork.ts)
+
+In opaque interior crops at poses 0, 10, and 20, a simple vertical gradient tracked the E4 and F♯4 tones. The probe used per-channel medians in up to seven rows around six normalized positions (0%, 8%, 20%, 40%, 70%, 100%) and interpolated between them. Values below are absolute errors per RGB channel on the 0–255 scale. The probe used the same crops to fit and measure and excluded the bevels and silhouettes. It establishes a starting point for the SVG study.
+
+| Sprite and tile-local crop `(left, top, right, bottom)` | Flat fill mean error | Six-stop gradient mean error | Gradient p95 error |
+| --- | ---: | ---: | ---: |
+| E4 `(94, 35, 177, 687)` | 8.52–8.96 | 1.55–1.60 | 3.92–4.08 |
+| F♯4 `(32, 50, 84, 342)` | 4.93–5.77 | 1.27–1.46 | 3.37–3.62 |
+
+### Proposed sequence
+
+1. **Fit the interiors on E4 and F♯4.** Build a private C4–B4 comparison with identical notes, pose, fit, and annotations on both sides. Compare the visible resting surfaces against `octave.png` and the moving surfaces against their atlas cells. Replace only an opaque inset on each face, leaving the raster bevels, silhouette, cavity, and alpha around it. Match the colors at the join or feather the join within the opaque region. Fit a few stops from robust color samples at rest, mid-travel and full travel. Interpolate the material and geometry parameters at the existing 21 depths and check the intermediate poses as held-out samples. Start with an SVG `linearGradient` in key-local `userSpaceOnUse` coordinates and sRGB interpolation. Add an off-axis or radial layer only where difference images show a broad highlight or falloff the first gradient misses. As a starting review target, aim for mean absolute error at or below 2 and p95 at or below 5 in the pilot interiors. Also inspect banding, loss of grain, and the inset transition at native and fitted sizes. [SVG gradient coordinates and stops](https://www.w3.org/TR/SVG/pservers.html#Gradients) · [SVG color interpolation](https://www.w3.org/TR/SVG/painting.html)
+2. **Fit edges, front faces, and cavities.** Use the per-pose alpha to locate the silhouettes. Start the black caps from the source polygons and use a sampled contour for the whites. Fit a small number of Bézier curves and inspect the outline over the reference at native resolution. Use bitmap tracing only as an outline aid since color tracing breaks continuous shading into many shapes. Rebuild the bevel, rim highlight and front lip as separate filled paths so their widths and shading can change with depth. Use the opaque fills and measured alpha falloff of the cavities as a guide for clipped fills or gradient masks. Keep soft shadows as clipped gradient layers where possible. For a localized blur, set explicit filter bounds and measure its repaint cost. Keep the contact-shadow strength driven by the difference between the white-key and neighboring cap depths. Include G4 with F♯4 in the pilot to exercise actual neighboring depths. Preserve opaque and transparent coverage at pixel boundaries during the hybrid trial. [Inkscape tracing guidance](https://inkscape-manuals.readthedocs.io/en/latest/tracing-an-image.html) · [Clipping and masking](https://www.w3.org/TR/css-masking-1/) · [SVG filter regions](https://www.w3.org/TR/filter-effects-1/#FilterRegion)
+3. **Build the rest bed and expand to all ranges.** Fit the nine source templates, preserving their unequal widths and asymmetries and the G♯ reuse for C♯ and D♯. Rebuild the resting backdrop and cap fragments from the visible rest reference. Compare the whole composite as well as the individual parts. Reuse the existing range placements, F/B half-key repairs, and context whites. Treat the original hit identity as a hard regression gate. If vector edges change any thresholded hits, keep a compact hit-only representation derived from the original alpha after applying the endpoint repairs. Verify the existing alpha-above-80 rule, black precedence, inactive gaps, and context-key misses through travel and transformed fits. [Native range geometry](../src/scene/ivory-study.ts) · [Photographed hits ADR](decisions/0007-ivory-photographed-hit-testing.md)
+4. **Evaluate delivery once the artwork passes.** For the first live comparison, rasterize the SVG artwork when preparing poses and keep the existing native Canvas composition and one fitted resample. Compare eager preparation against reuse or lazy caching if the bitmap cost offsets the smaller source. Measure any direct live SVG path as a separate experiment. Earlier independently scaled SVG image layers introduced seams at fractional widths. A scriptless vector export should use the same artwork geometry and painter order, capture the selected settled chord and annotations at call time, and use local, scoped SVG definitions. Keep `renderToSVGAsync()` as the entry point for the comparison. A passing Canvas comparison is insufficient evidence for direct SVG rendering. Review ADRs 0006–0009 before replacing the bundled artwork, presentation, or export. [Earlier presentation experiments](IVORY_IMPLEMENTATION_HISTORY.md#native-raster-and-screen-presentation) · [Offline export ADR](decisions/0008-ivory-on-demand-offline-svg.md) · [Bundling ADR](decisions/0009-bundled-ivory-skin.md)
+
+### Verification and rollout gates
+
+- **Fidelity.** Preserve the PNG baselines and capture side-by-side stills, native difference images, and fitted screenshots at integer and fractional widths at DPR 1 and 2 in Chrome and Firefox. Use exact comparisons on untouched regions and hit identity. For repainted regions, review error by interior, bevel, and edge, including narrow gaps and shadow direction. Confirm visual acceptance of any loss of photographic grain before rebuilding the remaining templates. Exercise C4–B4, C4–B5, D♯4–F♯4, and A0–C8, including the eight B–C seams, both full-range end keys, press/release reversals, held resize, reduced motion, and staggered chords. [Browser fixtures and baseline method](IVORY_IMPLEMENTATION_HISTORY.md#verification-and-current-scope)
+- **Cost.** Compare the net asset payload, including any raster edge crops and hit data, in the ESM build and both offline classic scripts. Measure cold readiness, peak decoded memory, dense and staggered p95 update intervals, and settled SVG size and readiness against a fresh PNG baseline. An interior overlay on top of the full unchanged PNGs establishes fidelity only. Advance a hybrid or vector candidate when it reduces the shipped payload and repeated timings show no material regression. [Benchmark method](IVORY_PERFORMANCE.md#measurement-method)
+- **Offline behavior.** Run the package typecheck, unit, build and artifact checks and the Ivory browser fixtures in source and bundled modes. Keep the exact PNG reference checks available while adding the reviewed vector tolerances. Verify multiple mounts, deferred loading and cleanup, and an annotated settled export captured during release and reopened without scripts or network. If the export is meant to be fully vector, check that its artwork consists of SVG geometry and local paint definitions. Recheck the existing Anki Desktop reviewer target before claiming parity there. [Ivory verification commands](../skills/ivory-study/SKILL.md#verify-the-change) · [Anki reviewer evidence](../PROJECT_STATE.md#ivory-in-anki-desktop)
+
+The E4 and F♯4 comparison is available at `/demo/ivory-interiors.html` when running `npm run dev:demo` from `packages/keyboard`. The second pass replaces the faces, silhouettes and bevels at the three sampled poses. Original cavities and surrounding keys remain the backdrop. Each row uses one shared pose across the two columns, composed at native resolution before fitting. [Prototype](../demo/ivory-interiors.html) · [Browser and pixel checks](../PROJECT_STATE.md#ivory-study-documentation)
+
+The adjacent-key comparison at `/demo/ivory-interiors.html?study=contact` uses six pairs of F♯4 and G4 depths. G♯4 follows G4 in both columns so the sampled shadow comes from F♯4. The same Canvas compositor applies the depth-dependent contact gradients over the PNG and SVG-derived faces. [Contact-shadow measurements](../PROJECT_STATE.md#ivory-study-documentation)
+
+The contact study also has a synchronized player and timeline. It interpolates the two SVG silhouettes and paint stops across all 21 atlas depths and shows independent press and release, including a reversal in relative depth. [Playback measurements](../PROJECT_STATE.md#ivory-study-documentation)
+
+The two-key benchmark found smaller source artwork, a preparation penalty of 227–309 ms, and similar playback work after preparation. [Two-key benchmark](IVORY_PERFORMANCE.md#f4-and-g4-svg-prototype)
+
+The demo now passes prepared canvases directly to the compositor. The follow-up measured 45–203 ms faster readiness than the PNG round trip, lower sampled preparation memory, and matching native artwork and hits. [Direct-canvas benchmark](IVORY_PERFORMANCE.md#direct-canvas-preparation)
+
+The A0–C8 benchmark reused the same two templates. Playback cadence stayed similar. Startup improved in Chrome and slowed in Firefox, where peak memory grew by roughly 390 MiB. [Full-range benchmark](IVORY_PERFORMANCE.md#a0c8-with-the-two-svg-templates)
+
+Skipping the canvas-backed bitmap crops in the Firefox A0–C8 fixture recovered roughly 372 MiB of preparation PSS and 403 MiB during playback, with modest additional work per playback update. [Firefox crop benchmark](IVORY_PERFORMANCE.md#firefox-with-the-two-svg-atlases-left-uncropped)
+
+The Chrome and Anki Desktop A0–C8 tests measured lower peak RSS with uncropped canvases and less than 100 ms of change in median startup. Both hosts submitted fewer updates in dense DPR 2 playback, and Anki’s p95 interval rose from 16.8 to 33.3 ms. Pixels and hits matched in both hosts. [Chrome and Anki crop benchmark](IVORY_PERFORMANCE.md#chrome-and-anki-desktop-crop-comparison)
+
+Key-sized pose bitmaps matched cropped-atlas dense playback cadence in the Chrome 159 and Anki Desktop DPR 2 reruns. Playback peak RSS was within 1 MiB of the uncropped atlas in both hosts. Hits matched the atlas baseline, and the initial native verification found moving-pixel differences of up to 2 channel levels. [Key-sized pose benchmark](IVORY_PERFORMANCE.md#key-sized-svg-pose-bitmaps-at-dpr-2)
+
+Fitted press and release matched exactly in Firefox. Chrome and Anki screenshots had a maximum difference of two RGB levels per channel. In Firefox, key-sized bitmaps saved 400.5 MiB of median playback peak PSS against the cropped atlas. The median was within 1 MiB of the uncropped atlas and varied more across runs. [Fitted fidelity and Firefox memory](IVORY_PERFORMANCE.md#fitted-pose-fidelity-and-firefox-memory)
+
+Keep both Ivory implementations available. The PNG-based implementation remains supported and serves as the artwork and performance baseline. Develop vectorized Ivory as a second implementation, with both modes available in the comparison fixture. Decide how consumers select and load the two versions before shipping the vectorized implementation.
+
+The E4–F4 seam study at `/demo/ivory-interiors.html?study=seam` initially used F♯4, G4 and E4 key-sized SVG poses on the vectorized side. E4 removed a further 1.83 MB in PNG requests from the isolated A0–C8 path. Dense cadence stayed similar in Chrome, Firefox and Anki Desktop. [E4 fidelity and incremental cost](IVORY_PERFORMANCE.md#adding-e4-to-the-key-sized-path)
+
+The E4 refinement follows the PNG’s tighter right corner, narrow bevel highlight and rounded front lip. At 628 × 322 fitted pixels per column, the Firefox press and release captures lowered the mean RGB error around the E–F seam from 16.91–18.31 to 4.73–5.19 on the 0–255 scale. The mean RGB error in the sampled E4 lip fell from 17.79–24.37 to 11.10–13.98. The sampled F4 interior matched exactly.
+
+The E4–F4 seam study now uses SVG pose bitmaps for both keys in the right column, with the original PNGs in the left column. The route has matched-depth stills and the independent playback timeline. Ivory shares the F4 template with C across the keyboard. [F4 fidelity and incremental cost](IVORY_PERFORMANCE.md#adding-f4-to-the-key-sized-path)
+
+F4’s left bevel now uses separate shading for the outer wall, the slope and the highlight. At matched rest, half travel and full travel, the fitted Firefox comparison lowered mean RGB error in the F4 bevel strip from 10.56, 10.31 and 10.17 to 8.13, 7.39 and 7.03 on the 0–255 scale. Mean error in the wider E–F seam strip also fell at all three depths.
+
+The D4–E4 comparison is available at `/demo/ivory-interiors.html?study=de-seam`, alongside the E4–F4 comparison. Adding D4 saved 1.56 MB of PNG requests in the isolated A0–C8 SVG path. [D4 fidelity and incremental cost](IVORY_PERFORMANCE.md#adding-d4-to-the-key-sized-path)
+
+The D4 refinement reshaped the right shoulder and softened the front-corner shadow. In the fitted Firefox comparison, mean RGB error fell by 18–29% in the sampled shoulder region and 12–30% in the front corner at matched rest, half travel and full travel. The wider D–E seam improved at all three depths.
+
+The Chrome repeatability check found a pooled dense p95 interval of 33.3 ms in both modes. The longer intervals varied across processes and showed no consistent D4-specific penalty. [Chrome dense playback repeatability](IVORY_PERFORMANCE.md#chrome-dense-playback-repeatability)
+
+The G4–A4 study at `/demo/ivory-interiors.html?study=ga-seam` adds A4 key-sized SVG pose bitmaps alongside the original PNG comparison. The paired Chrome run submitted all 83 dense updates in every cycle with SVG A4 and saved 1.54 MB of PNG requests in the isolated path. [A4 fidelity and incremental cost](IVORY_PERFORMANCE.md#adding-a4-to-the-key-sized-path)
+
+The A4 refinement rounded the shoulder below G♯4 and softened the front lip at both corners. The fitted Firefox comparison showed lower mean RGB error in the shoulder, lip, and G–A seam at all three matched depths.
+
+The A4–B4 comparison at `/demo/ivory-interiors.html?study=ab-seam` adds B4 key-sized SVG pose bitmaps alongside the original PNGs. The paired Chrome run saved 1.49 MB of isolated PNG requests. One of the 20 SVG dense cycles submitted fewer updates. [B4 fidelity and incremental cost](IVORY_PERFORMANCE.md#adding-b4-to-the-key-sized-path)
+
+The B4 refinement rounded the shoulder below A♯4, tapered its highlight and softened the front lip at both corners. The fitted Firefox comparison showed lower mean RGB error in the shoulder, lip, and A–B seam at all three matched depths.
+
+The G♯4 contact study at `/demo/ivory-interiors.html?study=gs-contact` adds key-sized SVG pose bitmaps for the shared C♯, D♯ and G♯ cap template. The original PNG comparison is available at the same depths. The paired Chrome run saved 526 kB of isolated PNG requests. [G♯4 fidelity and incremental cost](IVORY_PERFORMANCE.md#adding-g4-to-the-key-sized-path)
+
+The G♯4 refinement adjusted the front rim through travel and softened the slope reflection. The fitted Firefox comparison showed lower mean RGB error in both sampled regions at all three matched depths.
+
+The A♯4 contact study at `/demo/ivory-interiors.html?study=as-contact` adds the ninth key-sized SVG pose template and keeps the original PNG comparison. The isolated path uses SVG-derived bitmaps for every motion atlas and fetches PNGs for the resting bed and cavities. [A♯4 fidelity and incremental cost](IVORY_PERFORMANCE.md#adding-the-a4-cap-to-the-key-sized-path)
+
+The A♯4 refinement adjusted the front rim’s turn, darkened the slope and tuned the front edge through travel. The fitted Firefox comparison showed lower mean RGB error in both sampled regions at all three matched depths.
+
+The full A0–C8 study at `/demo/ivory-interiors.html?study=full` shows the nine key-sized SVG motion templates alongside all PNGs at rest, half travel, and full travel. The paired Chrome benchmark measured 2.14 seconds faster median artwork startup and 95.0% fewer PNG bytes for the isolated SVG path. [Complete motion set comparison](IVORY_PERFORMANCE.md#complete-svg-motion-set-against-all-pngs)
+
+The nine-template SVG motion set is now selectable as `ivory-vector`, with a smaller offline edition alongside the standard builds. [Usage](../README.md#ivory-offline-builds) · [Packaging decision](decisions/0009-bundled-ivory-skin.md#svg-motion-variant)

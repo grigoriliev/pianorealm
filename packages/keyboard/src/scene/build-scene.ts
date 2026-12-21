@@ -9,7 +9,7 @@ import type { Bounds } from './key-decorations.js';
 import type { KeyKind } from '../notes/notation.js';
 
 import type { KeyGradient, ResolvedAppearance } from '../skins/appearance.js';
-import { ivoryAnimatedNotes, ivoryHeight, ivoryKeyBounds, ivoryRanges, ivoryWidth } from './ivory-study.js';
+import { isIvorySkin, ivoryAnimatedNotes, ivoryHeight, ivoryKeyBounds, ivoryRanges, ivoryWidth } from './ivory-study.js';
 import type { IvoryArtwork, IvoryScene } from './ivory-study.js';
 
 const gradientSlots = { white: 'white-gradient', black: 'black-gradient' } as const;
@@ -139,7 +139,7 @@ export function buildScene(
   const { whiteKeyWidth, blackKeyWidth, blackKeyHeight } = config.sizing;
   const matchesStudy = config.skin === 'realistic' && layout.height === ivoryHeight
     && whiteKeyWidth === ivoryWidth / 7 && blackKeyWidth === 116 && blackKeyHeight === 466;
-  const ivory = artwork && pressed && (config.skin === 'ivory' || matchesStudy) && horizontal && !projection
+  const ivory = artwork && pressed && (isIvorySkin(config.skin) || matchesStudy) && horizontal && !projection
     && from === materialRange.from && to === materialRange.to
     ? Object.freeze({ artwork, width: materialRange.width, pressed: Object.freeze(ivoryAnimatedNotes(artwork.range).map(note => pressed.has(note))) }) : undefined;
   const visualKeys = ivory ? layout.keys.map(key => {
