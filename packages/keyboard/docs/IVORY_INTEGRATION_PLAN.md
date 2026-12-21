@@ -123,7 +123,7 @@ The pressed palettes meet the 4.5:1 target, and the refreshed Realistic baseline
 
 Anki Desktop 26.09.3 on Debian passed one-octave travel, projected hits, and scriptless SVG checks in its offline reviewer. [Anki evidence](../PROJECT_STATE.md#front-perspective-in-anki-desktop)
 
-**Next task** — Repeat the reviewer checks on the next target Desktop platform before expanding the compatibility claim.
+**Compatibility follow-up** — Repeat the reviewer checks on the next target Desktop platform before expanding the compatibility claim.
 
 ## Vectorizing bundled Ivory
 

@@ -46,7 +46,7 @@ See the [keyboard specification](packages/keyboard/PROJECT_SPEC.md), [package ar
 
 ## Project status and roadmap
 
-The [keyboard project state](packages/keyboard/PROJECT_STATE.md) is the authoritative record of what has actually been completed and verified.
+The keyboard maintainer handoff records the verified baseline, test coverage, and pending release decision. [Keyboard handoff](packages/keyboard/PROJECT_STATE.md#maintainer-handoff)
 
 Development is organized into reviewable phases covering tooling, geometry, SVG rendering, visual state, appearance, responsive behavior, overlays, extension points, static/embedded builds, and release quality.
 

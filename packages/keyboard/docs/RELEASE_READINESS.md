@@ -1,6 +1,6 @@
 # Keyboard initial-release audit
 
-Phase 9 covers Anki Desktop Linux by maintainer decision on 2026-11-22. Phase 10 uses that coverage and checks the rebuilt packages again. The private development version remains `0.0.0`.
+The audit tables below record the original Phase 10 acceptance checks. That audit used the Anki Desktop Linux coverage accepted in Phase 9 on 2026-11-22. The maintainer handoff records later evidence for Realistic Front perspective and bundled Ivory, including the Anki reviewer runs at DPR 1 and 2. The private development version remains `0.0.0`. [Maintainer handoff](../PROJECT_STATE.md#maintainer-handoff)
 
 ## Specification §21
 
@@ -60,7 +60,7 @@ MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 python3 -B tests/artifacts/firefox-release.py -
 
 The runner uses loopback for Firefox automation and the local Vite playground. It loads the visual fixture with Firefox offline and compares its screenshots byte for byte with the baselines. It writes current captures to the requested directory even on a mismatch. Baselines use headless Firefox 160.0.1 on Debian 13.8 x86-64, default pixel ratio 1, DejaVu Sans 2.37-8 and Noto Sans 20201225-2. The requested outer widths are 500 and 956 CSS pixels. The test disables fixture motion and uses explicit static ID prefixes. The Realistic captures include an unpressed Classic comparison at matching dimensions, pressed black-endpoint ranges in both orientations, and a full-range chord. [Realistic verification](../PROJECT_STATE.md#realistic-skin-handoff)
 
-For intentional visual changes, inspect the captures and run the same command with `--update-baselines`, then rerun with that flag omitted. On another browser, open the playground, compare all built-in skins and each pressed mode, then try the compact black-endpoint range in both orientations. Verify labels, non-color selection, copyable configuration, fixed/container sizing, and static SVG download. Use the operating system's reduced-motion preference and the browser accessibility inspector to check the accessible name, description and form labels. Use the [Anki client checklist](guides/anki-integration.md#test-on-each-client) for each added client.
+For intentional visual changes, inspect the captures and run the same command with `--update-baselines`, then rerun with that flag omitted. On another browser, open the playground and compare each built-in skin in its supported layouts and pressed modes. Verify labels, non-color selection, copyable configuration, fixed/container sizing, and static SVG download. Use the operating system's reduced-motion preference and the browser accessibility inspector to check the accessible name, description and form labels. Use the [Anki client checklist](guides/anki-integration.md#test-on-each-client) for each added client.
 
 ## Release preparation
 
@@ -70,5 +70,5 @@ Proposed version **1.0.0** for the first stable public API. The version and remo
 - [x] Audit the documented public API, validate packed exports offline, and check that playground assets and repository-only records stay out of the tarball.
 - [x] Record verification evidence, host limitations and reviewed visual baselines.
 - [ ] Approve the version and public release metadata, then update the manifest and lockfile together.
-- [ ] Build from the approved source revision, rerun typecheck, tests, pack and browser/Anki checks, and record the revision, toolchain and archive integrity for provenance.
+- [ ] Build from the approved source revision, rerun typecheck and tests, and verify the packed artifact. Repeat the browser and Anki checks, including the bundled Ivory browser fixtures and offline Anki Desktop checklist at DPR 1 and 2. Record the source revision, toolchain, and archive integrity. [Ivory browser checks](../skills/ivory-study/SKILL.md#verify-the-change) · [Anki Desktop checklist](guides/anki-integration.md#run-the-clean-profile-desktop-test)
 - [ ] Confirm distribution authorization and npm scope access before any external release action.
