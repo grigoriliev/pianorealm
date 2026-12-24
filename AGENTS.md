@@ -25,6 +25,14 @@ If a referenced document is missing, report it. Do not assume a separately discu
 - MIDI integers **0–127** are the standard note identity at package boundaries; default scientific notation uses **C4 = 60**. Other state concepts (visual state, input intent, MIDI transport, audio voices) stay separate.
 - Proposed APIs, bundle names, integrations, and repository tooling are **not approved** merely because they appear in design examples.
 
+## OpenSpec workflow
+
+Use OpenSpec from the repository root for new or changed capabilities and public contracts. Start with `openspec list` and `openspec list --specs`. Read the relevant [current specs](openspec/specs/) alongside the package API, tests and accepted decisions. Flag disagreements before changing a contract. Routine documentation corrections and investigations can proceed without a proposal.
+
+1. Use the OpenSpec propose skill or `openspec new change <name>` for a new proposal. Follow [project rules](openspec/config.yaml) and `openspec instructions <artifact> --change <name>` for the proposal, capability deltas, design and tasks under `openspec/changes/<name>/`. Keep proposed behavior out of the baseline.
+2. Run `openspec validate <name> --strict` and review scope, compatibility and decisions before applying tasks. The task workflow below, package instructions, phase gates and authorization limits still apply.
+3. Verify the implementation against the scenarios, run applicable checks and update the handoff. Use the OpenSpec archive skill or `openspec archive <name>` to merge verified deltas and retain the change under `openspec/changes/archive/`. Review the diff, run `openspec validate --all --strict` and confirm the active list.
+
 ## Task workflow
 
 1. Inspect the actual working tree and relevant guidance before edits. Check applicable nested `AGENTS.md` files.

@@ -290,9 +290,10 @@ Packages with classic `<script>` integration share the **`Pianorealm`** namespac
 pianorealm-keyboard.esm.js
 pianorealm-keyboard.umd.js
 pianorealm-keyboard.umd.min.js
+pianorealm-keyboard.ivory-vector.umd.min.js
 ```
 
-The standalone installer preserves sibling properties and reuses a constructor when the package and version match. Incompatible bindings raise an error. Future packages opt in to standalone distribution. [Accepted namespace and collision policy](decisions/0002-standalone-global-namespace.md)
+The standalone installer preserves sibling properties and reuses a constructor when the package and version match. Incompatible bindings raise an error. Load one [keyboard edition](../packages/keyboard/README.md#ivory-offline-builds) per page. Future packages opt in to standalone distribution. [Accepted namespace and collision policy](decisions/0002-standalone-global-namespace.md)
 
 ### 9.3 CSS and asset isolation
 
@@ -409,11 +410,11 @@ The following are **not yet settled** and must not be assumed by initial impleme
 | Decision | Why it matters | Intended decision point |
 | --- | --- | --- |
 | Monorepo/workspace tool or separate repos | Release automation and local linking | Before multi-package development |
-| Browser global shape and collision policy | Multiple standalone scripts sharing one page | Keyboard packaging design |
+| Standalone builds for future packages | Offline use under the accepted namespace policy | Per-package design |
 | `interaction` dependency vs. optional adapter | Independent reuse and peer versioning | Interaction architecture planning |
 | Shared event/action format | Source identity, velocity, channels, timestamps | First real cross-package integration |
 | Note source aggregation strategy | Overlapping gestures/devices | First playable/MIDI-driven app |
-| npm export map and optional CommonJS | Consumer interoperability | Keyboard release planning |
+| Whether to add CommonJS beyond the [initial ESM entry](decisions/0002-standalone-global-namespace.md) | Consumer interoperability | When justified by consumer needs |
 | Exact supported browser/Anki matrix | Honest compatibility and fallbacks | Keyboard validation/release |
 | Independent vs. coordinated package releases | SemVer and integration versions | When second package exists |
 | Shared core/theory utility package | Prevent duplicated stable business logic | Only after verified cross-package reuse |

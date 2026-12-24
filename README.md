@@ -55,6 +55,7 @@ Development is organized into reviewable phases covering tooling, geometry, SVG 
 ```text
 pianorealm/
 ├── AGENTS.md                         # Repository-wide coding-agent guidance
+├── openspec/                         # Current capabilities and proposed changes
 ├── docs/
 │   ├── ECOSYSTEM.md                  # Vision, scope, and package ownership
 │   ├── ARCHITECTURE.md               # Cross-package architecture
@@ -82,6 +83,12 @@ The tree illustrates the intended documentation layout; not every directory or f
 - [Keyboard project state](packages/keyboard/PROJECT_STATE.md) — current verified progress.
 
 ## Development and contributions
+
+### Find or propose behavior
+
+Start with the [current capabilities](openspec/specs/) or run `openspec list --specs` from the repository root. Use `openspec show keyboard-layout` for an example. The [keyboard README](packages/keyboard/README.md) covers API usage. The [documentation map](docs/ECOSYSTEM.md#source-of-truth) distinguishes implemented behavior from design goals.
+
+Use the [OpenSpec workflow](AGENTS.md#openspec-workflow) for behavior changes. The [project configuration](openspec/config.yaml) uses the standard `spec-driven` schema, verified with [OpenSpec](https://openspec.dev/docs/) 2.3.0. The CLI runs separately from package builds. Check active proposals with `openspec list` and validate with `openspec validate --all --strict`.
 
 Pianorealm is being developed incrementally, with design decisions, development prompts, and progress records kept in version control. Coding agents can use the repository's [`AGENTS.md`](AGENTS.md) files, but implementation changes should be reviewed and verified before they are treated as complete.
 

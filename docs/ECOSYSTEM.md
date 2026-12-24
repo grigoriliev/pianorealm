@@ -234,9 +234,7 @@ Published packages should keep their dependency declarations honest and avoid ma
 
 ### Standalone browser builds
 
-For packages that provide classic-script bundles, prefer a single **`Pianorealm`** browser-global namespace instead of a separate unscoped global for each package. The keyboard specification currently proposes `Pianorealm.Keyboard` and artifact names such as `pianorealm-keyboard.umd.min.js`.
-
-These are **proposed conventions**, subject to packaging/compatibility validation. Exact exports and collision behavior must be finalized and tested before release. Not every future package is required to ship a UMD bundle.
+Keyboard classic scripts install `Pianorealm.Keyboard` under the [accepted namespace and collision policy](decisions/0002-standalone-global-namespace.md). Future packages can opt into standalone distribution.
 
 ### Runtime and host environments
 
@@ -275,8 +273,13 @@ Create future package folders **only when development of those packages begins**
 | Document | Governs |
 | --- | --- |
 | `docs/ECOSYSTEM.md` | Ecosystem vision, package responsibilities, and cross-package boundaries |
-| `docs/ARCHITECTURE.md` | Approved ecosystem-wide technical decisions, when created |
-| `packages/keyboard/PROJECT_SPEC.md` | Detailed feature requirements for `@pianorealm/keyboard` |
+| [Architecture](ARCHITECTURE.md) and [ADRs](decisions/) | Cross-package design and recorded decisions |
+| [Agent instructions](../AGENTS.md) and package supplements | Engineering workflow, scope and verification |
+| [OpenSpec configuration](../openspec/config.yaml) | Context, artifact rules and operation guidance |
+| [OpenSpec specs](../openspec/specs/) | Current observable behavior organized by capability |
+| [OpenSpec changes](../openspec/changes/) | Active proposals, deltas and tasks, with completed changes in the archive |
+| [Keyboard README](../packages/keyboard/README.md) | Public API and usage examples |
+| `packages/keyboard/PROJECT_SPEC.md` | Product requirements, including goals beyond the implemented baseline |
 | `packages/keyboard/ARCHITECTURE.md` | Keyboard implementation architecture and approved contracts |
 | `packages/keyboard/DEVELOPMENT_PLAN.md` | Keyboard implementation phases |
 | `packages/keyboard/PROJECT_STATE.md` | Verified keyboard progress and handoff status |
@@ -309,8 +312,8 @@ For the initial keyboard package, geometry correctness, efficient rendering, acc
 
 The following are deliberately **not** settled by this draft:
 
-1. **Repository topology:** Monorepo/workspace or independently maintained repositories.
-2. **Browser globals:** Final shape and coexistence behavior of multiple standalone bundles.
+1. **Repository topology:** Whether to adopt a workspace when a second package exists. [Current layout](decisions/0001-repository-topology.md)
+2. **Browser globals:** Which future packages need standalone builds.
 3. **Interaction coupling:** Whether `interaction` uses `keyboard` as a peer dependency, optional adapter, or another small public contract.
 4. **Cross-package event protocol:** Final names/types and behavior for user-intent actions, repeated notes, velocity, channel, and cancellation.
 5. **Common helpers:** Whether independent packages eventually justify a shared utility package.

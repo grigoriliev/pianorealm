@@ -114,7 +114,7 @@ Enter note names or integer MIDI numbers separated by spaces or commas, or try t
 
 Under **Pressed colors**, choose **Shared color** for one picker or **Separate colors** for white-key and black-key pickers. Preview the fills with **Color and indicator** or **Color only**. Choose **Skin defaults** to clear the overrides.
 
-Copy the mounted or static JavaScript example for the current preview. Each **Download SVG** uses `PianoKeyboard.renderToSVG()` and captures the current diagram at its fixed or measured viewport size. Downloads use distinct prefixes for definition IDs. Static examples and downloads show the final appearance immediately.
+Copy the mounted or static JavaScript example for the current preview. **Download SVG** uses `PianoKeyboard.renderToSVGAsync()` for both Ivory skins and `PianoKeyboard.renderToSVG()` for other skins. Downloads capture the settled diagram at its fixed or measured viewport size and use distinct prefixes for definition IDs.
 
 The standard playground uses the public source entry point. The production bundle contains only library code.
 
@@ -269,7 +269,7 @@ For a Vite development app that imports the installed package, add `@pianorealm/
 
 Load one script per page. Each script exposes `Pianorealm.Keyboard` and embeds its artwork for offline use. The vector-only script omits all nine PNG motion atlases and embeds the shared PNG backdrop and cavities. Select `skin: 'ivory-vector'` explicitly when mounting with it. All scripts also support the other built-in skins.
 
-For Anki, copy the vector-only script into collection media under the guide’s filename, `_pianorealm-keyboard.umd.min.js`, and set `skin: 'ivory-vector'` in the card helper’s keyboard options. [Anki integration](docs/guides/anki-integration.md)
+For Anki, copy the vector-only script into collection media under the guide’s filename, `_pianorealm-keyboard.umd.min.js`. To select `skin: 'ivory-vector'` in the card helper, also change the default C3–C5 range to a supported range such as C4–B4 and use only horizontal hosts. Remove the vertical example from the answer template or keep a compatible skin and range for that host. [Anki integration](docs/guides/anki-integration.md)
 
 ### Front perspective
 

@@ -1,0 +1,37 @@
+schema: spec-driven
+
+context: |
+  Pianorealm is a framework-independent JS/TS ecosystem for piano applications.
+  Applications coordinate effects through public APIs. MIDI integers 0–127 identify
+  notes across boundaries (C4 = 60). Visual state, gestures, transport and voices
+  are separate. No private imports across packages or coupling to rendered nodes.
+  @pianorealm/keyboard is the current independent TypeScript package. It owns
+  display only. Preserve DOM-free note utilities and synchronous SVG, shared
+  static/live geometry and appearance, browser-only adapters and offline embedding.
+  Human input, MIDI I/O and audio belong to planned packages.
+  Read applicable AGENTS.md files, docs/ECOSYSTEM.md, relevant architecture and
+  accepted ADRs. Check the package plan and handoff for phase and host evidence.
+
+rules:
+  proposal:
+    - Identify affected packages, capability IDs, public consumers and non-goals.
+    - Compare the baseline with source, exports and tests. Flag discrepancies and breaking changes explicitly.
+  specs:
+    - Use existing capability IDs for deltas. Describe observable outcomes with SHALL requirements and concrete WHEN/THEN scenarios, adding GIVEN for preconditions.
+    - Cover relevant failure and boundary cases. Keep proposed APIs and untested host claims out of current requirements.
+  design:
+    - Explain compatibility, dependency direction and alternatives. Include migration guidance for breaking changes and link decisions at the correct package or ecosystem scope.
+    - For rendering changes address static and mounted parity, safe content, accessibility, offline assets and cleanup where affected.
+  tasks:
+    - Scope tasks to the active phase. Pair behavior changes with focused tests and name the relevant package checks and host fixtures.
+    - Include affected API guides, decisions and handoff evidence.
+
+operations:
+  apply:
+    guidance:
+      - Check the reviewed change against the active plan and applicable agent instructions. Resolve contract conflicts before implementation.
+      - Use package-local tooling. Record exact checks, outcomes and untested environments in the relevant handoff.
+  archive:
+    guidance:
+      - Compare completed tasks and deltas with implemented behavior and test evidence. Surface unresolved differences before syncing.
+      - Review the merged specs and archive, run openspec validate --all --strict and check active changes with openspec list.
