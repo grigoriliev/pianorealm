@@ -5,6 +5,9 @@
 
 ## Maintainer handoff
 
+- **Node 26 development default (2026-12-30).** Updated `.nvmrc`, `package.json`, the lockfile, README and Anki guide. Node 22.12+ on 22.x and Node 24.x remain supported. jsdom 27.4.0 and @types/jsdom 30.0.0 resolve parse5 8.1.1. npm script approval is pinned to esbuild 0.28.2.
+  On Node/npm 26.13.1/11.20.0 in the checkout and 22.12.0/10.9.0 and 24.22.1/11.19.1 in temporary copies, `npm ci && npm audit && npm run typecheck && npm test && npm run build && npm run test:artifacts` passed with zero vulnerabilities, 310 tests and 18 artifact checks per version. On Node 26, `npm install-scripts ls` reported no unreviewed scripts. Browser and Anki checks were not repeated. Next step is maintainer release review.
+
 - **OpenSpec baseline.** [Current capabilities](../../openspec/specs/) cover the keyboard, offline distribution and playground. Follow the [repository workflow](../../AGENTS.md#openspec-workflow) for future behavior changes. At baseline adoption, `openspec validate --all --strict` passed nine specs and `openspec list --json` showed no active changes. With Node 24.22.1 in this package, `npm run typecheck`, `npm test` (310 tests) and `npm run build` passed. `npm run test:artifacts` passed all 18 checks outside the sandbox after the sandboxed npm subprocess returned empty pack output. Browser and Anki checks were not repeated. The next release decision remains with the maintainer.
 - **Scope question.** [ADR 0003](docs/decisions/0003-scene-safe-svg-and-identifiers.md) mentions validated path commands. The [public overlay types](src/config/decorations.ts) support circle, text, number and badge only. Clarify whether paths remain a design goal before proposing any additional primitives.
 - **Baseline.** `ed998b0` ships bundled Ivory and `7d6ff44` adds offline Anki reviewer coverage. The keyboard package is in release preparation at private version `0.0.0`. [Bundled Ivory](#bundled-ivory) · [Package manifest](package.json)

@@ -4,7 +4,7 @@ The Pianorealm keyboard package renders a display-only piano as SVG. It provides
 
 ## Development
 
-Run these commands in `packages/keyboard` with Node 22.12+ on the 22.x line or Node 24.x. The package lockfile was verified with Node 24.22.1 and npm 11.19.1.
+Run these commands in `packages/keyboard` with Node 26.x (default), 24.x or 22.x from 22.12.0 onward. With nvm, run `nvm install` in this directory to select the version in `.nvmrc`.
 
 ```sh
 npm ci
@@ -433,7 +433,7 @@ The engine takes a normalized MIDI range, orientation, and key dimensions in SVG
 
 ## Support, contributions, and license
 
-Development commands use the Node versions in `package.json`. The release checks currently use Node 24.22.1 and Firefox 160.0.1. Anki client results are documented per version. The built ESM API and offline browser scripts target ES2022. Hosts without `ResizeObserver` can call `resize()` explicitly after changing a container's size. For night mode choose the skin in your host application.
+Development commands use the Node versions in `package.json`. The last browser release checks used Firefox 160.0.1. Anki client results are documented per version. The built ESM API and offline browser scripts target ES2022. Hosts without `ResizeObserver` can call `resize()` explicitly after changing a container's size. For night mode choose the skin in your host application.
 
 Compose through the documented exports and use `getNoteAtPoint()` to map a viewport point to a MIDI note when your application owns the input. Human input, MIDI transport, and audio have separate roles in the Pianorealm ecosystem.
 

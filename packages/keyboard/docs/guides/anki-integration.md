@@ -6,7 +6,7 @@ Build the keyboard package, then copy the minified classic script and the [card 
 
 In Anki Desktop, use **File → Switch Profile** to add and open a test profile. Open the profile once so Anki creates its collection and media directory. Find the profile directory using the manual's instructions for your OS. [Anki profile and file locations](https://docs.ankiweb.net/manual/files)
 
-Run these commands from `packages/keyboard` in a POSIX shell with Node 22.12+ in the 22.x line or Node 24.x and npm. Replace the sample path with the absolute path of the test profile's `collection.media` directory.
+Run these commands from `packages/keyboard` in a POSIX shell with npm and Node 26.x (default), 24.x or 22.x from 22.12.0 onward. Replace the sample path with the absolute path of the test profile's `collection.media` directory.
 
 ```sh
 npm ci
