@@ -2464,6 +2464,22 @@ cd packages/keyboard
 ### Ivory visual refinement workflow
 
 - Use the [reusable regional review prompt](prompts/06-workflow/ivory-visual-refinement.md) for subsequent artwork sessions. Prefer a single continuous shape when smaller drawings offer negligible visual improvement.
+- **Local difference review (2026-12-31).** The [comparison utility](tests/artifacts/ivory-local-diff.mjs), [guide](docs/guides/ivory-visual-refinement.md#scan-for-small-differences) and prompt support discovery and saved-generator comparisons. The utility shares the offline Chrome driver with the parity fixture. No artwork changes. Reports and before copies stay local.
+- Chrome 159 DPR 1 at 1464 and 576 px showed identical crops on return through 0 → 20 → 0 for F4, its left wall, A♯4 with A4/B4 held and its rim. Against the saved pre-wall drawing, native F4 wall mean RGB error fell from 5.73 to 5.56, yet a 4×4 window at key (12, 717) rose from 15.29 to 52.19 at pose 7. A♯4 against the unchanged working copy showed zero increases. Its largest whole-rectangle discrepancy was on the neighboring white keys. Inspected selected 3× crops and heatmaps. Travel estimates are approximate. No real-time playback, Firefox or Anki rerun for this tooling. Next, inspect the F4 left turn in normal-speed playback before deciding whether any change is warranted.
+- From this package with `export PATH=$HOME/.config/nvm/versions/node/v26.13.1/bin:$PATH`, ran the following local checks. The final temporary verification script checked both report sizes, the 21 poses, return crops, expected regressions and embedded images.
+
+  ```sh
+  d=/tmp/ivory-reports.m6ZWE0/final
+  cp src/ivory/vector-keys.ts "$d/before.ts"
+  node tests/artifacts/ivory-local-diff.mjs F4 "$d/f4-full"
+  node tests/artifacts/ivory-local-diff.mjs F4 "$d/f4-wall" --region 0,659,52,90 --before /tmp/cf-baseline.ts
+  node tests/artifacts/ivory-local-diff.mjs As4 "$d/as4" --held A4,B4 --before "$d/before.ts"
+  node tests/artifacts/ivory-local-diff.mjs As4 "$d/as4-rim" --held A4,B4 --region 0,330,116,60
+  node "$d/verify.mjs"
+  ```
+
+- `npm run typecheck && npm test` passed (314 tests). `npm run build` passed. `npm run test:artifacts` passed all 18 checks outside the sandbox after empty pack output inside it. Ran Chrome outside the sandbox after a pipe reset. `node tests/artifacts/chrome-ivory-octave.mjs --skins` passed both editions at DPR 2. `node tests/artifacts/chrome-ivory-octave.mjs` passed five ranges at DPR 1 and 2 with the existing IIFE warning about `import.meta`. `node tests/artifacts/chrome-ivory-octave.mjs --bundled` passed four ranges at both DPRs. `git diff --check` passed.
+
 - Next review A♯4’s whole left corner at normal size through press and release, using frame 18 as a starting point. Preserve the straight rim, x 27 and previous corrections. Leave the artwork unchanged if no artifact is visible.
 
 ## Ivory SVG baseline
